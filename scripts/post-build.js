@@ -53,6 +53,7 @@ const routes = [
   'thik-with-mahim',
   'ps',
   'ps/notices',
+  'ps/cover',
   'dcups',
   'political-science',
   'khujbe',
@@ -2478,6 +2479,26 @@ const routeData = {
       "name": "ঢাকা সেন্ট্রাল ইউনিভার্সিটি — রাষ্ট্রবিজ্ঞান বিভাগ নোটিশ বোর্ড",
       "url": "https://mahims.com/ps/notices/",
       "logo": "https://res.cloudinary.com/drvyjj7td/image/upload/v1791540199/logo_df1onj.png"
+    }
+  },
+  'ps/cover': {
+    title: "অ্যাসাইনমেন্ট কভার পেজ জেনারেটর | ঢাকা সেন্ট্রাল ইউনিভার্সিটি — রাষ্ট্রবিজ্ঞান বিভাগ",
+    metaTitle: "অ্যাসাইনমেন্ট কভার পেজ জেনারেটর | ঢাকা সেন্ট্রাল ইউনিভার্সিটি (সংযুক্তঃ ঢাকা কলেজ)",
+    description: "লগইন ছাড়াই ঢাকা সেন্ট্রাল ইউনিভার্সিটি (সংযুক্তঃ ঢাকা কলেজ, ঢাকা) রাষ্ট্রবিজ্ঞান বিভাগের অ্যাসাইনমেন্ট কভার পেজ তৈরি ও সরাসরি A4 সাইজ PDF এবং JPG ডাউনলোড করুন।",
+    keywords: "ঢাকা সেন্ট্রাল ইউনিভার্সিটি কভার পেজ, অ্যাসাইনমেন্ট কভার পেজ, DCU Assignment Cover Page, Dhaka College Political Science Cover Page, mahims.com/ps/cover",
+    canonical: `${siteUrl}/ps/cover/`,
+    ogTitle: "অ্যাসাইনমেন্ট কভার পেজ জেনারেটর | ঢাকা সেন্ট্রাল ইউনিভার্সিটি",
+    ogDescription: "ঢাকা সেন্ট্রাল ইউনিভার্সিটি ও সংযুক্তঃ ঢাকা কলেজ লোগোসহ A4 সাইজ PDF ও JPG অ্যাসাইনমেন্ট কভার পেজ তৈরি করুন।",
+    ogImage: "https://res.cloudinary.com/drvyjj7td/image/upload/v1791540199/logo_df1onj.png",
+    twitterTitle: "অ্যাসাইনমেন্ট কভার পেজ জেনারেটর | ঢাকা সেন্ট্রাল ইউনিভার্সিটি",
+    twitterDescription: "ঢাকা সেন্ট্রাল ইউনিভার্সিটি (সংযুক্তঃ ঢাকা কলেজ, ঢাকা) — A4 PDF ও JPG অ্যাসাইনমেন্ট কভার পেজ জেনারেটর।",
+    twitterImage: "https://res.cloudinary.com/drvyjj7td/image/upload/v1791540199/logo_df1onj.png",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "অ্যাসাইনমেন্ট কভার পেজ জেনারেটর — ঢাকা সেন্ট্রাল ইউনিভার্সিটি",
+      "url": "https://mahims.com/ps/cover/",
+      "applicationCategory": "EducationalApplication"
     }
   },
   dcups: {

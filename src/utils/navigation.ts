@@ -68,9 +68,13 @@ export const STANDALONE_ROUTES = new Set([
   '/ps/materials',
   '/ps/email',
   '/ps/teachers',
+  '/ps/cover',
   '/dcups',
+  '/dcups/cover',
   '/political-science',
-  '/dcu-ps'
+  '/political-science/cover',
+  '/dcu-ps',
+  '/dcu-ps/cover'
 ]);
 
 export function isValidRoute(pathname: string): boolean {

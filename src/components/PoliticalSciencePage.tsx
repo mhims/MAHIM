@@ -50,6 +50,7 @@ import { DCUAdminModal } from './dcu-ps/DCUAdminModal';
 import { DCUPdfManageModal } from './dcu-ps/DCUPdfManageModal';
 import { DCUWhatsAppWidget } from './dcu-ps/DCUWhatsAppWidget';
 import { DCUAcademicCalendar } from './dcu-ps/DCUAcademicCalendar';
+import { DCUAssignmentCoverGenerator } from './dcu-ps/DCUAssignmentCoverGenerator';
 import { CalendarConfig, CalendarHolidayItem } from '../types/dcuCalendar';
 import {
   getCachedCalendarConfig,
@@ -105,7 +106,20 @@ function getClassSessionStatus(session: PSClassSession, currentDay: number, now:
   }
 }
 
+function isCoverGeneratorRoute(): boolean {
+  const pathname = window.location.pathname.replace(/\/+$/, '');
+  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  return (
+    /\/(?:ps|dcups|political-science|dcu-ps)\/cover$/i.test(pathname) ||
+    hash === 'cover' ||
+    window.location.search.includes('cover=1')
+  );
+}
+
 export function PoliticalSciencePage() {
+  // Cover Page Generator Mode (/ps/cover)
+  const [isCoverMode, setIsCoverMode] = useState<boolean>(() => isCoverGeneratorRoute());
+
   // Theme state synced with root
   const [isDark, setIsDark] = useState<boolean>(() => {
     return document.documentElement.classList.contains('dark') || 
@@ -787,9 +801,37 @@ export function PoliticalSciencePage() {
     }
   };
 
-  // Read initial path on mount (support direct paths /ps/routine and preserve notice URLs)
+  const openCoverGenerator = () => {
+    setIsMenuOpen(false);
+    setIsCoverMode(true);
+    if (!/\/(?:ps|dcups|political-science|dcu-ps)\/cover$/i.test(window.location.pathname.replace(/\/+$/, ''))) {
+      window.history.pushState(null, '', '/ps/cover');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeCoverGenerator = () => {
+    setIsCoverMode(false);
+    window.history.pushState(null, '', '/ps');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Sync document title when in cover mode
+  useEffect(() => {
+    if (isCoverMode) {
+      document.title = 'অ্যাসাইনমেন্ট কভার পেজ জেনারেটর | ঢাকা সেন্ট্রাল ইউনিভার্সিটি — রাষ্ট্রবিজ্ঞান বিভাগ';
+    }
+  }, [isCoverMode]);
+
+  // Read initial path on mount (support direct paths /ps/routine, /ps/cover and preserve notice URLs)
   useEffect(() => {
     const handleInitialPath = () => {
+      if (isCoverGeneratorRoute()) {
+        setIsCoverMode(true);
+        return;
+      }
+      setIsCoverMode(false);
+
       const pathname = window.location.pathname.replace(/\/+$/, '');
       const search = window.location.search;
 
@@ -825,14 +867,19 @@ export function PoliticalSciencePage() {
 
     handleInitialPath();
     window.addEventListener('popstate', handleInitialPath);
-    return () => window.removeEventListener('popstate', handleInitialPath);
+    window.addEventListener('app:routechange', handleInitialPath);
+    return () => {
+      window.removeEventListener('popstate', handleInitialPath);
+      window.removeEventListener('app:routechange', handleInitialPath);
+    };
   }, []);
 
   // Track active section as user scrolls and update clean URL without '#'
   useEffect(() => {
     const handleScroll = () => {
-      // Do not overwrite URL when viewing a specific notice or modal is open
+      // Do not overwrite URL when viewing cover generator, a specific notice, or modal is open
       if (
+        isCoverMode ||
         selectedNoticeModal ||
         isNoticeLoading ||
         window.location.pathname.match(/\/(?:ps|dcups|political-science|dcu-ps)\/notices\/[^/?#]+/i) ||
@@ -860,7 +907,7 @@ export function PoliticalSciencePage() {
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [selectedNoticeModal, isNoticeLoading]);
+  }, [isCoverMode, selectedNoticeModal, isNoticeLoading]);
 
   // Class sessions for today
   const todaySessions = useMemo(() => {
@@ -933,6 +980,16 @@ export function PoliticalSciencePage() {
     { id: 'email' as PSTab, label: 'ইমেইল', icon: Mail },
   ];
 
+  if (isCoverMode) {
+    return (
+      <DCUAssignmentCoverGenerator
+        onBack={closeCoverGenerator}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#fafaf9] dark:bg-[#090d16] text-zinc-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-200 selection:bg-amber-500 selection:text-black relative overflow-x-hidden pb-20 md:pb-10">
       
@@ -1003,9 +1060,19 @@ export function PoliticalSciencePage() {
             })}
           </nav>
 
-          {/* Right: Clean Single Routine Download Dropdown + Theme Toggle + Mobile Menu */}
+          {/* Right: Cover Page Shortcut + Clean Single Routine Download Dropdown + Theme Toggle + Mobile Menu */}
           <div className="flex items-center gap-2">
-            
+            {/* Desktop Assignment Cover Page Button */}
+            <button
+              type="button"
+              onClick={openCoverGenerator}
+              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-black text-xs font-bold transition cursor-pointer shadow-2xs"
+              title="অ্যাসাইনমেন্ট কভার পেজ তৈরি করুন (mahims.com/ps/cover)"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>কভার পেজ</span>
+            </button>
+
             {/* Desktop Routine Download: Single clean button with dropdown */}
             <div className="relative hidden md:block" ref={downloadRef}>
               <button
@@ -1133,6 +1200,15 @@ export function PoliticalSciencePage() {
                     </button>
                   );
                 })}
+
+                <button
+                  type="button"
+                  onClick={openCoverGenerator}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer text-left bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 mt-2"
+                >
+                  <FileText className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>অ্যাসাইনমেন্ট কভার পেজ</span>
+                </button>
               </nav>
 
               {/* Download Quick Actions */}
@@ -1320,7 +1396,31 @@ export function PoliticalSciencePage() {
       {/* MAIN CONTENT AREA - FULLY BALANCED & OPTIMIZED FOR PC & MOBILE             */}
       {/* ========================================================================= */}
       <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        
+        {/* Assignment Cover Page Quick Access Strip */}
+        <section className="bg-white/95 dark:bg-[#121826]/95 border border-amber-500/35 dark:border-amber-500/25 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white">
+                অ্যাসাইনমেন্ট কভার পেজ জেনারেটর (A4 PDF ও JPG)
+              </h2>
+              <p className="text-[11px] sm:text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+                ঢাকা সেন্ট্রাল ইউনিভার্সিটি ও সংযুক্তঃ ঢাকা কলেজ লোগোসহ — কোন লগইন ছাড়াই ফ্রি ডাউনলোড করুন
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openCoverGenerator}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-black text-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0 shadow-2xs"
+          >
+            <span>কভার পেজ তৈরি করুন</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </section>
+
         {/* ======================================================================= */}
         {/* TOP ROW: TODAY'S CLASS STATUS (LEFT) & DAY PICKER (RIGHT) - BALANCED PC */}
         {/* ======================================================================= */}

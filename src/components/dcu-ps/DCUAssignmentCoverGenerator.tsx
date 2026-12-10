@@ -356,10 +356,19 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       const termPairs: [string, string][] = [
         ['১ম বর্ষ (সম্মান)', '1st Year (Honours)'],
         ['১ম বর্ষ (অনার্স)', '1st Year (Honours)'],
+        ['২য় বর্ষ (সম্মান)', '2nd Year (Honours)'],
+        ['৩য় বর্ষ (সম্মান)', '3rd Year (Honours)'],
+        ['৪র্থ বর্ষ (সম্মান)', '4th Year (Honours)'],
         ['১ম বর্ষ', '1st Year'],
+        ['২য় বর্ষ', '2nd Year'],
+        ['৩য় বর্ষ', '3rd Year'],
+        ['৪র্থ বর্ষ', '4th Year'],
         ['১ম সেমিস্টার', '1st Semester'],
         ['২য় সেমিস্টার', '2nd Semester'],
+        ['৩য় সেমিস্টার', '3rd Semester'],
+        ['৪র্থ সেমিস্টার', '4th Semester'],
         ['১ম বর্ষ, ১ম সেমিস্টার', '1st Year, 1st Semester'],
+        ['১ম বর্ষ, ২য় সেমিস্টার', '1st Year, 2nd Semester'],
       ];
       for (const [bnV, enV] of termPairs) {
         if (nextLang === 'en' && prev.termValue.trim() === bnV) nextTermVal = enV;
@@ -646,8 +655,8 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
   const courseDisplayOptions: { id: CourseNameDisplay; bn: string; en: string }[] = [
     { id: 'both', bn: 'বাংলা + English', en: 'Both (BN + EN)' },
-    { id: 'bn', bn: 'শুধু বাংলা', en: 'Bangla Only' },
-    { id: 'en', bn: 'শুধু English', en: 'English Only' },
+    { id: 'bn', bn: 'বাংলা নাম', en: 'Bangla Title' },
+    { id: 'en', bn: 'English নাম', en: 'English Title' },
   ];
 
   const filledMemberCount = useMemo(
@@ -822,18 +831,51 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               activeMobilePane === 'preview' ? 'hidden lg:block' : 'block'
             }`}
           >
-            {/* 1. Template & Document Type Card */}
+            {/* 1. Language, Template & Document Type Card */}
             <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-500" />
                   <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                    {isBn ? '১. থিম ডিজাইন ও ডকুমেন্টের ধরন' : '1. Cover Theme & Document Type'}
+                    {isBn ? '১. কভারের ভাষা, থিম ও ডকুমেন্ট' : '1. Cover Language, Theme & Type'}
                   </h3>
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                   A4 (300 DPI)
                 </span>
+              </div>
+
+              {/* Prominent Full Cover Language Toggle */}
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {isBn
+                    ? 'পুরো কভার পেজের ভাষা (সব লেখা ও স্বাক্ষর)'
+                    : 'Full Cover Page Language (Header to Signature)'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleLanguageChange('bn')}
+                    className={`px-3 py-2.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      formData.language === 'bn'
+                        ? 'bg-amber-500 text-black border-amber-500 shadow-2xs'
+                        : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
+                    }`}
+                  >
+                    {isBn ? 'সম্পূর্ণ বাংলা কভার' : 'Bangla Cover'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleLanguageChange('en')}
+                    className={`px-3 py-2.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      formData.language === 'en'
+                        ? 'bg-amber-500 text-black border-amber-500 shadow-2xs'
+                        : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
+                    }`}
+                  >
+                    {isBn ? 'শুধু English (সব ইংরেজি)' : 'All English Cover'}
+                  </button>
+                </div>
               </div>
 
               {/* 4 Template Themes (Website Orange Dot + Classic + Academic + Boxed) */}
@@ -972,7 +1014,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
                 <div className="sm:col-span-7">
                   <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    {isBn ? 'কভার পেজে কোর্সের নাম দেখাবে' : 'Show Course Title On Cover'}
+                    {isBn ? 'কভার পেজে কোর্সের নাম দেখাবে' : 'Course Title Format'}
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {courseDisplayOptions.map((opt) => (

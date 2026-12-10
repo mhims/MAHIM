@@ -58,8 +58,11 @@ function localizeTermValue(val: string, lang: 'bn' | 'en'): string {
     ['১ম বর্ষ (সম্মান)', '1st Year (Honours)'],
     ['১ম বর্ষ (অনার্স)', '1st Year (Honours)'],
     ['২য় বর্ষ (সম্মান)', '2nd Year (Honours)'],
+    ['২য় বর্ষ (অনার্স)', '2nd Year (Honours)'],
     ['৩য় বর্ষ (সম্মান)', '3rd Year (Honours)'],
+    ['৩য় বর্ষ (অনার্স)', '3rd Year (Honours)'],
     ['৪র্থ বর্ষ (সম্মান)', '4th Year (Honours)'],
+    ['৪র্থ বর্ষ (অনার্স)', '4th Year (Honours)'],
     ['১ম বর্ষ', '1st Year'],
     ['২য় বর্ষ', '2nd Year'],
     ['৩য় বর্ষ', '3rd Year'],
@@ -68,14 +71,35 @@ function localizeTermValue(val: string, lang: 'bn' | 'en'): string {
     ['২য় সেমিস্টার', '2nd Semester'],
     ['৩য় সেমিস্টার', '3rd Semester'],
     ['৪র্থ সেমিস্টার', '4th Semester'],
+    ['৫ম সেমিস্টার', '5th Semester'],
+    ['৬ষ্ঠ সেমিস্টার', '6th Semester'],
+    ['৭ম সেমিস্টার', '7th Semester'],
+    ['৮ম সেমিস্টার', '8th Semester'],
     ['১ম বর্ষ, ১ম সেমিস্টার', '1st Year, 1st Semester'],
     ['১ম বর্ষ, ২য় সেমিস্টার', '1st Year, 2nd Semester'],
+    ['মাস্টার্স', 'Masters'],
   ];
   for (const [bnVal, enVal] of pairs) {
     if (lang === 'en' && trimmed === bnVal) return enVal;
     if (lang === 'bn' && trimmed.toLowerCase() === enVal.toLowerCase()) return bnVal;
   }
-  return localizeDigits(trimmed, lang);
+  if (lang === 'en') {
+    const out = toEnglishDigits(trimmed)
+      .replace(/১ম/g, '1st')
+      .replace(/২য়/g, '2nd')
+      .replace(/৩য়/g, '3rd')
+      .replace(/৪র্থ/g, '4th')
+      .replace(/৫ম/g, '5th')
+      .replace(/৬ষ্ঠ/g, '6th')
+      .replace(/৭ম/g, '7th')
+      .replace(/৮ম/g, '8th')
+      .replace(/বর্ষ/g, 'Year')
+      .replace(/সেমিস্টার/g, 'Semester')
+      .replace(/সম্মান|অনার্স/g, 'Honours')
+      .replace(/মাস্টার্স/g, 'Masters');
+    return out;
+  }
+  return toBanglaDigits(trimmed);
 }
 
 function localizeDepartment(val: string, lang: 'bn' | 'en'): string {
@@ -96,11 +120,34 @@ function localizeDepartment(val: string, lang: 'bn' | 'en'): string {
   return trimmed;
 }
 
+function localizeDesignation(val: string, lang: 'bn' | 'en'): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return '';
+  if (lang === 'en') {
+    const map: Record<string, string> = {
+      'চেয়ারম্যান ও অধ্যাপক': 'Chairman & Professor',
+      অধ্যাপক: 'Professor',
+      'সহযোগী অধ্যাপক': 'Associate Professor',
+      'সহকারী অধ্যাপক': 'Assistant Professor',
+      প্রভাষক: 'Lecturer',
+      'বিভাগীয় প্রধান': 'Head of Department',
+    };
+    return map[trimmed] || toEnglishDigits(trimmed);
+  }
+  return trimmed;
+}
+
 function localizeCampusName(val: string, lang: 'bn' | 'en'): string {
   const trimmed = (val || '').trim();
   if (!trimmed) return lang === 'bn' ? 'ঢাকা কলেজ' : 'Dhaka College';
-  if (lang === 'en' && trimmed === 'ঢাকা কলেজ') return 'Dhaka College';
-  if (lang === 'bn' && trimmed.toLowerCase() === 'dhaka college') return 'ঢাকা কলেজ';
+  if (lang === 'en') {
+    if (trimmed === 'ঢাকা কলেজ') return 'Dhaka College';
+    if (trimmed === 'ঢাকা কলেজ, ঢাকা') return 'Dhaka College, Dhaka';
+  }
+  if (lang === 'bn') {
+    if (trimmed.toLowerCase() === 'dhaka college') return 'ঢাকা কলেজ';
+    if (trimmed.toLowerCase() === 'dhaka college, dhaka') return 'ঢাকা কলেজ, ঢাকা';
+  }
   return trimmed;
 }
 
@@ -127,7 +174,7 @@ export function formatSubmissionDate(isoDate: string, lang: 'bn' | 'en'): string
 }
 
 export function getIdLabelText(type: IdLabelType, lang: 'bn' | 'en', customLabel?: string): string {
-  const cleanCustom = (customLabel || '').trim();
+  const cleanCustom = (customLabel || '').replace(/[:ঃ]+$/, '').trim();
   if (cleanCustom) {
     if (lang === 'en') {
       if (cleanCustom === 'ক্লাস রোল') return 'Class Roll';
@@ -514,7 +561,9 @@ export async function renderCoverPageToCanvas(
   let curY = 1020;
 
   // Build dynamic course rows based on courseDisplay
-  const courseCodeVal = (data.courseCode || '').trim() || '—';
+  const courseCodeVal = data.courseCode.trim()
+    ? localizeDigits(data.courseCode.trim(), data.language)
+    : '—';
   const showBnTitle = (data.courseDisplay === 'both' || data.courseDisplay === 'bn') && data.courseTitleBn.trim();
   const showEnTitle = (data.courseDisplay === 'both' || data.courseDisplay === 'en') && data.courseTitleEn.trim();
   const topicVal = (data.topic || '').trim() || (isBn ? 'অ্যাসাইনমেন্টের শিরোনাম' : 'Assignment Topic');
@@ -836,7 +885,7 @@ export async function renderCoverPageToCanvas(
     );
 
     const teacherNameDisplay = (data.teacherName || '').trim() || (isBn ? 'শিক্ষকের নাম' : 'Teacher Name');
-    const teacherDesigDisplay = (data.teacherDesignation || '').trim();
+    const teacherDesigDisplay = localizeDesignation(data.teacherDesignation, data.language);
     const teacherDeptDisplay = localizeDepartment(data.teacherDepartment, data.language);
     const teacherCampusDisplay = isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka';
 
@@ -1042,7 +1091,7 @@ export async function renderCoverPageToCanvas(
     ctx.fillText(data.teacherName.trim() || '—', centerX, tMidY);
 
     const subTeacherLine = [
-      data.teacherDesignation.trim(),
+      localizeDesignation(data.teacherDesignation, data.language),
       localizeDepartment(data.teacherDepartment, data.language),
       isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka',
     ]

@@ -840,84 +840,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               </div>
             </section>
 
-            {/* 3. Submitted To (Teacher) */}
-            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
-              <div className="flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-amber-500" />
-                <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                  {isBn ? '৩. শিক্ষকের তথ্য (Submitted To)' : '3. Submitted To (Course Teacher)'}
-                </h3>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {isBn ? 'বিভাগীয় শিক্ষক নির্বাচন করুন (অথবা নিচে লিখুন)' : 'Select Faculty Member'}
-                </label>
-                <select
-                  value={selectedTeacherId}
-                  onChange={(e) => handleTeacherSelect(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                >
-                  {INITIAL_PS_TEACHERS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} — {t.designation}
-                    </option>
-                  ))}
-                  <option value="custom">
-                    {isBn ? '+ অন্য শিক্ষক (নিজে লিখুন)' : '+ Custom Teacher (Enter manually)'}
-                  </option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    {isBn ? 'শিক্ষকের নাম' : 'Teacher Name'}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.teacherName}
-                    onChange={(e) => {
-                      setSelectedTeacherId('custom');
-                      setFormData((p) => ({ ...p, teacherName: e.target.value }));
-                    }}
-                    placeholder="Professor / Lecturer Name"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    {isBn ? 'পদবি' : 'Designation'}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.teacherDesignation}
-                    onChange={(e) => {
-                      setSelectedTeacherId('custom');
-                      setFormData((p) => ({ ...p, teacherDesignation: e.target.value }));
-                    }}
-                    placeholder="Assistant Professor"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {isBn ? 'বিভাগ' : 'Department'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.teacherDepartment}
-                  onChange={(e) => setFormData((p) => ({ ...p, teacherDepartment: e.target.value }))}
-                  placeholder={isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'}
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                />
-              </div>
-            </section>
-
-            {/* 4. Submitted By (Student / Group) */}
+            {/* 3. Student / Group Info (FIRST on cover page) */}
             <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -927,7 +850,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     <User className="w-4 h-4 text-amber-500" />
                   )}
                   <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                    {isBn ? '৪. শিক্ষার্থীর তথ্য (Submitted By)' : '4. Submitted By (Student Info)'}
+                    {isBn ? '৩. শিক্ষার্থীর তথ্য (Submitted By)' : '3. Submitted By (Student Info)'}
                   </h3>
                 </div>
 
@@ -1197,6 +1120,83 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     />
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* 4. Teacher Info (SECOND on cover page) */}
+            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-amber-500" />
+                <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                  {isBn ? '৪. শিক্ষকের তথ্য (Submitted To)' : '4. Submitted To (Course Teacher)'}
+                </h3>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {isBn ? 'বিভাগীয় শিক্ষক নির্বাচন করুন (অথবা নিচে লিখুন)' : 'Select Faculty Member'}
+                </label>
+                <select
+                  value={selectedTeacherId}
+                  onChange={(e) => handleTeacherSelect(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                >
+                  {INITIAL_PS_TEACHERS.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} — {t.designation}
+                    </option>
+                  ))}
+                  <option value="custom">
+                    {isBn ? '+ অন্য শিক্ষক (নিজে লিখুন)' : '+ Custom Teacher (Enter manually)'}
+                  </option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                    {isBn ? 'শিক্ষকের নাম' : 'Teacher Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.teacherName}
+                    onChange={(e) => {
+                      setSelectedTeacherId('custom');
+                      setFormData((p) => ({ ...p, teacherName: e.target.value }));
+                    }}
+                    placeholder="Professor / Lecturer Name"
+                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                    {isBn ? 'পদবি' : 'Designation'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.teacherDesignation}
+                    onChange={(e) => {
+                      setSelectedTeacherId('custom');
+                      setFormData((p) => ({ ...p, teacherDesignation: e.target.value }));
+                    }}
+                    placeholder="Assistant Professor"
+                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {isBn ? 'বিভাগ' : 'Department'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.teacherDepartment}
+                  onChange={(e) => setFormData((p) => ({ ...p, teacherDepartment: e.target.value }))}
+                  placeholder={isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'}
+                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                />
               </div>
             </section>
           </div>

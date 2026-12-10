@@ -528,35 +528,24 @@ export async function renderCoverPageToCanvas(
 
   curY += courseBoxH + 65;
 
-  // 7. SUBMITTED TO & SUBMITTED BY SECTION
+  // 7. SUBMITTED BY (LEFT) & SUBMITTED TO (RIGHT) SECTION
   const twoColGap = 64;
   const colW = (contentW - twoColGap) / 2;
 
   const boxHeaderH = 84;
   const isGroup = data.isGroupAssignment && data.groupMembers.length > 0;
 
-  type PersonEntry = { label?: string; value: string; bold?: boolean; accent?: boolean };
+  type PersonEntry = {
+    label?: string;
+    value: string;
+    bold?: boolean;
+    accent?: boolean;
+    tightBottom?: boolean;
+  };
 
   if (!isGroup) {
     const leftX = contentX;
     const rightX = contentX + colW + twoColGap;
-
-    const teacherNameDisplay = (data.teacherName || '').trim() || (isBn ? 'শিক্ষকের নাম' : 'Teacher Name');
-    const teacherDesigDisplay = (data.teacherDesignation || '').trim();
-    const teacherDeptDisplay =
-      (data.teacherDepartment || '').trim() ||
-      (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science');
-    const teacherInstDisplay = isBn
-      ? 'সংযুক্তঃ ঢাকা কলেজ, ঢাকা'
-      : 'Attached: Dhaka College, Dhaka';
-
-    const teacherEntries: PersonEntry[] = [
-      { value: teacherNameDisplay, bold: true },
-      ...(teacherDesigDisplay ? [{ value: teacherDesigDisplay }] : []),
-      { value: teacherDeptDisplay },
-      { value: isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University' },
-      { value: teacherInstDisplay, accent: true },
-    ];
 
     const idLabel = getIdLabelText(data.idLabelType, data.language);
     const termLabel = getTermLabelText(data.termLabelType, data.language);
@@ -588,28 +577,49 @@ export async function renderCoverPageToCanvas(
       });
     }
 
-    studentEntries.push({
-      value: attachedVal,
-      accent: true,
-    });
+    studentEntries.push(
+      {
+        value: isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University',
+        bold: true,
+        tightBottom: true,
+      },
+      {
+        value: attachedVal,
+        accent: true,
+      }
+    );
+
+    const teacherNameDisplay = (data.teacherName || '').trim() || (isBn ? 'শিক্ষকের নাম' : 'Teacher Name');
+    const teacherDesigDisplay = (data.teacherDesignation || '').trim();
+    const teacherDeptDisplay =
+      (data.teacherDepartment || '').trim() ||
+      (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science');
+    const teacherCampusDisplay = isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka';
+
+    const teacherEntries: PersonEntry[] = [
+      { value: teacherNameDisplay, bold: true },
+      ...(teacherDesigDisplay ? [{ value: teacherDesigDisplay }] : []),
+      { value: teacherDeptDisplay },
+      { value: teacherCampusDisplay, accent: true },
+    ];
 
     const measurePersonEntriesHeight = (entries: PersonEntry[], bw: number): number => {
       const innerMaxW = bw - 84;
-      let totalH = boxHeaderH + 62;
+      let totalH = boxHeaderH + 60;
       for (const item of entries) {
         if (!item.value && !item.label) continue;
-        if (item.label) totalH += 42;
+        if (item.label) totalH += 40;
         ctx.font = item.bold ? `700 40px ${primaryFont}` : `600 37px ${primaryFont}`;
         const wrapped = wrapLines(ctx, item.value || '—', innerMaxW, 2);
-        totalH += wrapped.length * 46 + 18;
+        totalH += wrapped.length * 46 + (item.tightBottom ? 10 : 16);
       }
-      return totalH + 26;
+      return totalH + 24;
     };
 
     const maxAvailableBoxH = H - 360 - curY;
-    const neededLeftH = measurePersonEntriesHeight(teacherEntries, colW);
-    const neededRightH = measurePersonEntriesHeight(studentEntries, colW);
-    const boxH = Math.min(Math.max(neededLeftH, neededRightH, 740), Math.max(740, maxAvailableBoxH));
+    const neededLeftH = measurePersonEntriesHeight(studentEntries, colW);
+    const neededRightH = measurePersonEntriesHeight(teacherEntries, colW);
+    const boxH = Math.min(Math.max(neededLeftH, neededRightH, 760), Math.max(760, maxAvailableBoxH));
 
     const drawPersonBox = (
       bx: number,
@@ -650,7 +660,7 @@ export async function renderCoverPageToCanvas(
 
       // Entries
       ctx.textAlign = 'left';
-      let ey = by + boxHeaderH + 64;
+      let ey = by + boxHeaderH + 60;
       const innerMaxW = bw - 84;
 
       for (const item of entries) {
@@ -660,7 +670,7 @@ export async function renderCoverPageToCanvas(
           ctx.fillStyle = theme.labelColor;
           ctx.font = `600 32px ${primaryFont}`;
           ctx.fillText(item.label, bx + 42, ey);
-          ey += 42;
+          ey += 40;
         }
 
         ctx.fillStyle = item.accent
@@ -677,69 +687,35 @@ export async function renderCoverPageToCanvas(
           ctx.fillText(wLine, bx + 42, ey);
           ey += 46;
         }
-        ey += 18;
+        ey += item.tightBottom ? 10 : 16;
       }
     };
 
+    // Left Box: Student FIRST ("শিক্ষার্থীর ঘরের পর শিক্ষকের ঘর থাকবে")
     drawPersonBox(
       leftX,
       curY,
       colW,
       boxH,
-      isBn ? 'যার নিকট জমা দেওয়া হলো' : 'Submitted To',
-      teacherEntries
+      isBn ? 'শিক্ষার্থীর তথ্য' : 'Submitted By',
+      studentEntries
     );
 
+    // Right Box: Teacher SECOND
     drawPersonBox(
       rightX,
       curY,
       colW,
       boxH,
-      isBn ? 'যে জমা দিচ্ছে' : 'Submitted By',
-      studentEntries
+      isBn ? 'শিক্ষকের তথ্য' : 'Submitted To',
+      teacherEntries
     );
   } else {
-    // Group Assignment Layout: Top "Submitted To" compact wide bar + Below "Group Members Table"
-    const toBoxH = 265;
-    drawRoundedRect(ctx, contentX, curY, contentW, toBoxH, 16);
-    ctx.fillStyle = theme.boxBg;
-    ctx.fill();
-    ctx.strokeStyle = theme.boxBorder;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(contentX, curY, contentW, 74, [16, 16, 0, 0]);
-    ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
-    ctx.fill();
-    ctx.restore();
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
-    ctx.font = `700 38px ${primaryFont}`;
-    ctx.fillText(isBn ? 'যার নিকট জমা দেওয়া হলো' : 'Submitted To', centerX, curY + 50);
-
-    ctx.fillStyle = theme.headingMain;
-    ctx.font = `700 42px ${primaryFont}`;
-    ctx.fillText(data.teacherName.trim() || '—', centerX, curY + 138);
-
-    const subTeacherLine = [
-      data.teacherDesignation.trim(),
-      data.teacherDepartment.trim() || (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'),
-      isBn ? 'সংযুক্তঃ ঢাকা কলেজ, ঢাকা' : 'Attached: Dhaka College, Dhaka',
-    ]
-      .filter(Boolean)
-      .join('  •  ');
-    ctx.fillStyle = theme.labelColor;
-    ctx.font = `600 32px ${primaryFont}`;
-    ctx.fillText(subTeacherLine, centerX, curY + 204);
-
-    // Group Members Card
-    const gY = curY + toBoxH + 38;
+    // Group Assignment Layout: Student Group Members Card FIRST, Teacher Box SECOND
+    const gY = curY;
     const membersToShow = data.groupMembers.slice(0, 6);
-    const rowH = 72;
-    const gBoxH = 74 + 66 + membersToShow.length * rowH + 82;
+    const rowH = 70;
+    const gBoxH = 74 + 66 + membersToShow.length * rowH + 86;
 
     drawRoundedRect(ctx, contentX, gY, contentW, gBoxH, 16);
     ctx.fillStyle = theme.boxBg;
@@ -759,7 +735,7 @@ export async function renderCoverPageToCanvas(
     ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
     ctx.font = `700 38px ${primaryFont}`;
     ctx.fillText(
-      isBn ? 'জমাদানকারী শিক্ষার্থীবৃন্দ (গ্রুপ)' : 'Submitted By (Group Members)',
+      isBn ? 'শিক্ষার্থীদের তথ্য (গ্রুপ)' : 'Submitted By (Group)',
       centerX,
       gY + 50
     );
@@ -806,7 +782,7 @@ export async function renderCoverPageToCanvas(
       ty += rowH;
     });
 
-    // Shared Session, Term, Attached Campus Footer inside Group card
+    // Shared Session, Term, University, Attached Campus Footer inside Group card
     const termLabel = getTermLabelText(data.termLabelType, data.language);
     const attachedVal = isBn
       ? `সংযুক্তঃ ${data.attachedCampus.trim() || 'ঢাকা কলেজ'}`
@@ -814,15 +790,53 @@ export async function renderCoverPageToCanvas(
     const sharedMeta = [
       `${isBn ? 'সেশন' : 'Session'}: ${data.session.trim() || (isBn ? '২০২৫-২০২৬' : '2025-2026')}`,
       data.termValue.trim() ? `${termLabel}: ${data.termValue.trim()}` : '',
+      isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University',
       attachedVal,
     ]
       .filter(Boolean)
-      .join('   •   ');
+      .join('  •  ');
 
     ctx.textAlign = 'center';
     ctx.fillStyle = theme.headingSub;
-    ctx.font = `700 34px ${primaryFont}`;
+    ctx.font = `700 31px ${primaryFont}`;
     ctx.fillText(sharedMeta, centerX, gY + gBoxH - 30);
+
+    // Teacher Box SECOND (below Student Group Box)
+    const toY = gY + gBoxH + 38;
+    const toBoxH = 265;
+    drawRoundedRect(ctx, contentX, toY, contentW, toBoxH, 16);
+    ctx.fillStyle = theme.boxBg;
+    ctx.fill();
+    ctx.strokeStyle = theme.boxBorder;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(contentX, toY, contentW, 74, [16, 16, 0, 0]);
+    ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
+    ctx.font = `700 38px ${primaryFont}`;
+    ctx.fillText(isBn ? 'শিক্ষকের তথ্য' : 'Submitted To', centerX, toY + 50);
+
+    ctx.fillStyle = theme.headingMain;
+    ctx.font = `700 42px ${primaryFont}`;
+    ctx.fillText(data.teacherName.trim() || '—', centerX, toY + 138);
+
+    const subTeacherLine = [
+      data.teacherDesignation.trim(),
+      data.teacherDepartment.trim() || (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'),
+      isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka',
+    ]
+      .filter(Boolean)
+      .join('  •  ');
+    ctx.fillStyle = theme.labelColor;
+    ctx.font = `600 32px ${primaryFont}`;
+    ctx.fillText(subTeacherLine, centerX, toY + 204);
   }
 
   // 8. BOTTOM SUBMISSION DATE & TEACHER SIGNATURE LINE

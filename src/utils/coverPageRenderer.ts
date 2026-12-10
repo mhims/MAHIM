@@ -39,6 +39,71 @@ export function toBanglaDigits(input: string | number): string {
   return String(input).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
 }
 
+const EN_DIGITS_MAP: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+export function toEnglishDigits(input: string | number): string {
+  return String(input).replace(/[০-৯]/g, (d) => EN_DIGITS_MAP[d] ?? d);
+}
+
+function localizeDigits(input: string, lang: 'bn' | 'en'): string {
+  return lang === 'bn' ? toBanglaDigits(input) : toEnglishDigits(input);
+}
+
+function localizeTermValue(val: string, lang: 'bn' | 'en'): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return '—';
+  const pairs: [string, string][] = [
+    ['১ম বর্ষ (সম্মান)', '1st Year (Honours)'],
+    ['১ম বর্ষ (অনার্স)', '1st Year (Honours)'],
+    ['২য় বর্ষ (সম্মান)', '2nd Year (Honours)'],
+    ['৩য় বর্ষ (সম্মান)', '3rd Year (Honours)'],
+    ['৪র্থ বর্ষ (সম্মান)', '4th Year (Honours)'],
+    ['১ম বর্ষ', '1st Year'],
+    ['২য় বর্ষ', '2nd Year'],
+    ['৩য় বর্ষ', '3rd Year'],
+    ['৪র্থ বর্ষ', '4th Year'],
+    ['১ম সেমিস্টার', '1st Semester'],
+    ['২য় সেমিস্টার', '2nd Semester'],
+    ['৩য় সেমিস্টার', '3rd Semester'],
+    ['৪র্থ সেমিস্টার', '4th Semester'],
+    ['১ম বর্ষ, ১ম সেমিস্টার', '1st Year, 1st Semester'],
+    ['১ম বর্ষ, ২য় সেমিস্টার', '1st Year, 2nd Semester'],
+  ];
+  for (const [bnVal, enVal] of pairs) {
+    if (lang === 'en' && trimmed === bnVal) return enVal;
+    if (lang === 'bn' && trimmed.toLowerCase() === enVal.toLowerCase()) return bnVal;
+  }
+  return localizeDigits(trimmed, lang);
+}
+
+function localizeDepartment(val: string, lang: 'bn' | 'en'): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) {
+    return lang === 'bn' ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science';
+  }
+  if (lang === 'en' && trimmed === 'রাষ্ট্রবিজ্ঞান বিভাগ') {
+    return 'Department of Political Science';
+  }
+  if (
+    lang === 'bn' &&
+    (trimmed.toLowerCase() === 'department of political science' ||
+      trimmed.toLowerCase() === 'political science')
+  ) {
+    return 'রাষ্ট্রবিজ্ঞান বিভাগ';
+  }
+  return trimmed;
+}
+
+function localizeCampusName(val: string, lang: 'bn' | 'en'): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return lang === 'bn' ? 'ঢাকা কলেজ' : 'Dhaka College';
+  if (lang === 'en' && trimmed === 'ঢাকা কলেজ') return 'Dhaka College';
+  if (lang === 'bn' && trimmed.toLowerCase() === 'dhaka college') return 'ঢাকা কলেজ';
+  return trimmed;
+}
+
 const BN_MONTHS = [
   'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
   'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
@@ -49,7 +114,7 @@ const EN_MONTHS = [
 ];
 
 export function formatSubmissionDate(isoDate: string, lang: 'bn' | 'en'): string {
-  if (!isoDate) return lang === 'bn' ? '—' : '—';
+  if (!isoDate) return '—';
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(isNaN)) return isoDate;
   const [y, m, d] = parts;
@@ -61,15 +126,28 @@ export function formatSubmissionDate(isoDate: string, lang: 'bn' | 'en'): string
   return `${d} ${EN_MONTHS[m - 1]}, ${y}`;
 }
 
-export function getIdLabelText(type: IdLabelType, lang: 'bn' | 'en'): string {
-  if (lang === 'bn') {
-    if (type === 'class_roll') return 'ক্লাস রোল';
-    if (type === 'student_id') return 'আইডি নং';
-    return 'রোল নং';
+export function getIdLabelText(type: IdLabelType, lang: 'bn' | 'en', customLabel?: string): string {
+  const cleanCustom = (customLabel || '').trim();
+  if (cleanCustom) {
+    if (lang === 'en') {
+      if (cleanCustom === 'ক্লাস রোল') return 'Class Roll';
+      if (cleanCustom === 'রোল' || cleanCustom === 'রোল নং') return 'Roll No.';
+      if (cleanCustom === 'আইডি' || cleanCustom === 'আইডি নং') return 'Student ID';
+    } else {
+      if (cleanCustom.toLowerCase() === 'class roll') return 'ক্লাস রোল';
+      if (cleanCustom.toLowerCase() === 'roll' || cleanCustom.toLowerCase() === 'roll no.') return 'রোল নং';
+      if (cleanCustom.toLowerCase() === 'student id' || cleanCustom.toLowerCase() === 'id') return 'আইডি নং';
+    }
+    return cleanCustom;
   }
-  if (type === 'class_roll') return 'Class Roll';
+  if (lang === 'bn') {
+    if (type === 'student_id') return 'আইডি নং';
+    if (type === 'roll') return 'রোল নং';
+    return 'ক্লাস রোল';
+  }
   if (type === 'student_id') return 'Student ID';
-  return 'Roll No.';
+  if (type === 'roll') return 'Roll No.';
+  return 'Class Roll';
 }
 
 export function getTermLabelText(type: TermLabelType, lang: 'bn' | 'en'): string {
@@ -210,6 +288,22 @@ export async function renderCoverPageToCanvas(
 
   // Color Palette per Template
   const palettes = {
+    website_dot: {
+      outerBorder: '#0f172a',
+      innerBorder: '#f97316',
+      headingMain: '#0f172a',
+      headingSub: '#c2410c',
+      deptText: '#0f172a',
+      accentLine: '#f97316',
+      bannerBg: '#f97316',
+      bannerBorder: '#ea580c',
+      bannerText: '#0f172a',
+      boxBg: '#ffffff',
+      boxHeaderBg: '#fff7ed',
+      boxBorder: '#fdba74',
+      labelColor: '#475569',
+      valueColor: '#0f172a',
+    },
     classic: {
       outerBorder: '#0f172a',
       innerBorder: '#475569',
@@ -260,11 +354,26 @@ export async function renderCoverPageToCanvas(
     },
   };
 
-  const theme = palettes[data.template] || palettes.academic;
+  const theme = palettes[data.template] || palettes.website_dot;
 
-  // 1. Pure Crisp White A4 Background
-  ctx.fillStyle = '#ffffff';
+  // 1. Clean White / Website Orange Dot Paper Background
+  ctx.fillStyle = data.template === 'website_dot' ? '#fffdfa' : '#ffffff';
   ctx.fillRect(0, 0, W, H);
+
+  if (data.template === 'website_dot') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+    const step = 64;
+    const radius = 3.2;
+    for (let dy = 32; dy < H; dy += step) {
+      for (let dx = 32; dx < W; dx += step) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 
   // 2. Page Margin & Double Frame Border
   const marginOuter = 110;
@@ -278,8 +387,8 @@ export async function renderCoverPageToCanvas(
   ctx.lineWidth = 3;
   ctx.strokeRect(marginInner, marginInner, W - marginInner * 2, H - marginInner * 2);
 
-  // Corner decorative L-accents for academic template
-  if (data.template === 'academic' || data.template === 'classic') {
+  // Corner decorative L-accents
+  if (data.template === 'academic' || data.template === 'classic' || data.template === 'website_dot') {
     const cLen = 52;
     const cOff = 96;
     ctx.strokeStyle = theme.innerBorder;
@@ -375,9 +484,10 @@ export async function renderCoverPageToCanvas(
 
   // 5. DOCUMENT TYPE BANNER (Assignment / Term Paper / etc.)
   const baseDocLabel = getDocTypeLabel(data.docType, data.language);
-  const fullDocLabel = data.assignmentNo.trim()
-    ? `${baseDocLabel} — ${isBn ? toBanglaDigits(data.assignmentNo.trim()) : data.assignmentNo.trim()}`
-    : baseDocLabel;
+  const localizedNo = data.assignmentNo.trim()
+    ? localizeDigits(data.assignmentNo.trim(), data.language)
+    : '';
+  const fullDocLabel = localizedNo ? `${baseDocLabel} — ${localizedNo}` : baseDocLabel;
 
   ctx.font = isBn ? `700 50px ${bnFont}` : `800 46px ${enFont}`;
   const docTextWidth = ctx.measureText(fullDocLabel).width;
@@ -579,16 +689,17 @@ export async function renderCoverPageToCanvas(
     const teacherBoxH = Math.round(Math.max(430, Math.min(580, targetTotalH - stackGap - studentBoxH)));
 
     // 7A. FULL-WIDTH STUDENT BOX (FIRST)
-    const idLabel = getIdLabelText(data.idLabelType, data.language);
+    const idLabel = getIdLabelText(data.idLabelType, data.language, data.customIdLabel);
     const termLabel = getTermLabelText(data.termLabelType, data.language);
-    const attachedVal = isBn
-      ? `সংযুক্তঃ ${data.attachedCampus.trim() || 'ঢাকা কলেজ'}`
-      : `Attached: ${data.attachedCampus.trim() || 'Dhaka College'}`;
+    const campusLocal = localizeCampusName(data.attachedCampus, data.language);
+    const attachedVal = isBn ? `সংযুক্তঃ ${campusLocal}` : `Attached: ${campusLocal}`;
     const studentNameVal = data.studentName.trim() || '—';
-    const idVal = data.idValue.trim() || '—';
-    const regVal = data.regNo.trim();
-    const sessionVal = data.session.trim() || (isBn ? '২০২৫-২০২৬' : '2025-2026');
-    const termVal = data.termValue.trim() || '—';
+    const idVal = data.idValue.trim() ? localizeDigits(data.idValue.trim(), data.language) : '—';
+    const regVal = data.regNo.trim() ? localizeDigits(data.regNo.trim(), data.language) : '';
+    const sessionVal = data.session.trim()
+      ? localizeDigits(data.session.trim(), data.language)
+      : isBn ? '২০২৫-২০২৬' : '2025-2026';
+    const termVal = localizeTermValue(data.termValue, data.language);
 
     drawCardShell(
       contentX,
@@ -685,7 +796,12 @@ export async function renderCoverPageToCanvas(
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(contentX + 2, instY, contentW - 4, instRowH - 2, [0, 0, 18, 18]);
-    ctx.fillStyle = data.template === 'academic' ? '#f1f5f9' : '#f8fafc';
+    ctx.fillStyle =
+      data.template === 'academic'
+        ? '#f1f5f9'
+        : data.template === 'website_dot'
+        ? '#fff7ed'
+        : '#f8fafc';
     ctx.fill();
     ctx.restore();
 
@@ -721,9 +837,7 @@ export async function renderCoverPageToCanvas(
 
     const teacherNameDisplay = (data.teacherName || '').trim() || (isBn ? 'শিক্ষকের নাম' : 'Teacher Name');
     const teacherDesigDisplay = (data.teacherDesignation || '').trim();
-    const teacherDeptDisplay =
-      (data.teacherDepartment || '').trim() ||
-      (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science');
+    const teacherDeptDisplay = localizeDepartment(data.teacherDepartment, data.language);
     const teacherCampusDisplay = isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka';
 
     const tLines: { text: string; font: string; color: string }[] = [
@@ -749,68 +863,157 @@ export async function renderCoverPageToCanvas(
       tyCursor += lineGap;
     }
   } else {
-    // Group Assignment Layout: Full-Width Student Group Card FIRST, Teacher Box BELOW
+    // Group Assignment Layout: Unlimited Members (auto 1-col or 2-col table), Teacher Box BELOW
     const gY = curY;
-    const membersToShow = data.groupMembers.slice(0, 6);
-    const rowH = 74;
-    const gBoxH = boxHeaderH + 68 + membersToShow.length * rowH + 92;
+    const membersToShow = data.groupMembers;
+    const totalMembers = membersToShow.length;
+    const idLabel = getIdLabelText(data.idLabelType, data.language, data.customIdLabel);
+
+    const stackGap = 40;
+    const toBoxH = 290;
+    const maxGroupBoxH = Math.max(460, bottomLimitY - gY - toBoxH - stackGap);
+    const headerFootReserve = boxHeaderH + 62 + 86;
+    const maxRowsSpace = maxGroupBoxH - headerFootReserve;
+
+    const useTwoCols = totalMembers > 8;
+    const rowsPerCol = useTwoCols ? Math.ceil(totalMembers / 2) : totalMembers;
+    const rowH = Math.min(72, Math.max(36, Math.floor(maxRowsSpace / Math.max(1, rowsPerCol))));
+    const gBoxH = Math.min(maxGroupBoxH, headerFootReserve + rowsPerCol * rowH);
 
     drawCardShell(
       contentX,
       gY,
       contentW,
       gBoxH,
-      isBn ? 'শিক্ষার্থীদের তথ্য (গ্রুপ)' : 'Submitted By (Group)'
+      isBn
+        ? `শিক্ষার্থীদের তথ্য (${toBanglaDigits(totalMembers)} জন)`
+        : `Submitted By (${totalMembers} Students)`
     );
 
-    const idLabel = getIdLabelText(data.idLabelType, data.language);
-    const col1X = contentX + 48;
-    const col2X = contentX + 160;
-    const col3X = contentX + 1040;
-    const col4X = contentX + 1480;
+    if (!useTwoCols) {
+      const col1X = contentX + 48;
+      const col2X = contentX + 160;
+      const col3X = contentX + 1040;
+      const col4X = contentX + 1480;
 
-    let ty = gY + boxHeaderH + 54;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = theme.labelColor;
-    ctx.font = `700 35px ${primaryFont}`;
-    ctx.fillText('#', col1X, ty);
-    ctx.fillText(isBn ? 'শিক্ষার্থীর নাম' : 'Student Name', col2X, ty);
-    ctx.fillText(idLabel, col3X, ty);
-    ctx.fillText(isBn ? 'রেজিস্ট্রেশন নং' : 'Reg. No.', col4X, ty);
+      let ty = gY + boxHeaderH + 46;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = theme.labelColor;
+      ctx.font = `700 34px ${primaryFont}`;
+      ctx.fillText('#', col1X, ty);
+      ctx.fillText(isBn ? 'শিক্ষার্থীর নাম' : 'Student Name', col2X, ty);
+      ctx.fillText(idLabel, col3X, ty);
+      ctx.fillText(isBn ? 'রেজিস্ট্রেশন নং' : 'Reg. No.', col4X, ty);
 
-    ctx.strokeStyle = theme.boxBorder;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(contentX + 35, ty + 20);
-    ctx.lineTo(contentX + contentW - 35, ty + 20);
-    ctx.stroke();
-
-    ty += 68;
-    membersToShow.forEach((m, idx) => {
-      ctx.fillStyle = theme.headingMain;
-      ctx.font = `600 36px ${primaryFont}`;
-      ctx.fillText(isBn ? toBanglaDigits(idx + 1) : String(idx + 1), col1X, ty);
-      ctx.fillText((m.name || '—').slice(0, 32), col2X, ty);
-      ctx.fillText((m.idValue || '—').slice(0, 16), col3X, ty);
-      ctx.fillText((m.regNo || '—').slice(0, 18), col4X, ty);
-
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = theme.boxBorder;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(contentX + 35, ty + 22);
-      ctx.lineTo(contentX + contentW - 35, ty + 22);
+      ctx.moveTo(contentX + 35, ty + 18);
+      ctx.lineTo(contentX + contentW - 35, ty + 18);
       ctx.stroke();
 
-      ty += rowH;
-    });
+      ty += Math.min(62, Math.round(rowH * 0.86));
+      const textFontSize = rowH < 52 ? 29 : 34;
+      membersToShow.forEach((m, idx) => {
+        ctx.fillStyle = theme.headingMain;
+        ctx.font = `600 ${textFontSize}px ${primaryFont}`;
+        ctx.fillText(localizeDigits(String(idx + 1), data.language), col1X, ty);
+        ctx.fillText((m.name || '—').trim(), col2X, ty, 840);
+        ctx.fillText(m.idValue ? localizeDigits(m.idValue.trim(), data.language) : '—', col3X, ty, 400);
+        ctx.fillText(m.regNo ? localizeDigits(m.regNo.trim(), data.language) : '—', col4X, ty, 460);
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(contentX + 35, ty + Math.round(rowH * 0.28));
+        ctx.lineTo(contentX + contentW - 35, ty + Math.round(rowH * 0.28));
+        ctx.stroke();
+
+        ty += rowH;
+      });
+    } else {
+      // Compact 2-column table when 9+ members
+      const halfColsX = [contentX + 30, contentX + contentW / 2 + 20];
+      const colSpanW = contentW / 2 - 50;
+      const textFontSize = Math.min(30, Math.max(21, Math.round(rowH * 0.56)));
+      const headFontSize = Math.min(30, Math.max(23, textFontSize));
+
+      // Center vertical separator
+      ctx.strokeStyle = theme.boxBorder;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(contentX + contentW / 2, gY + boxHeaderH + 14);
+      ctx.lineTo(contentX + contentW / 2, gY + gBoxH - 76);
+      ctx.stroke();
+
+      [0, 1].forEach((colSide) => {
+        const bx = halfColsX[colSide];
+        const c1 = bx + 6;
+        const c2 = bx + 68;
+        const c3 = bx + colSpanW * 0.54;
+        const c4 = bx + colSpanW * 0.77;
+
+        let ty = gY + boxHeaderH + 42;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = theme.labelColor;
+        ctx.font = `700 ${headFontSize}px ${primaryFont}`;
+        ctx.fillText('#', c1, ty);
+        ctx.fillText(isBn ? 'নাম' : 'Name', c2, ty);
+        ctx.fillText(idLabel, c3, ty, colSpanW * 0.22);
+        ctx.fillText(isBn ? 'রেজি.' : 'Reg.', c4, ty);
+
+        ctx.strokeStyle = theme.boxBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, ty + 14);
+        ctx.lineTo(bx + colSpanW, ty + 14);
+        ctx.stroke();
+
+        ty += Math.min(48, Math.round(rowH * 0.85));
+        const sliceStart = colSide === 0 ? 0 : rowsPerCol;
+        const sliceEnd = colSide === 0 ? rowsPerCol : totalMembers;
+
+        for (let idx = sliceStart; idx < sliceEnd; idx++) {
+          const m = membersToShow[idx];
+          ctx.fillStyle = theme.headingMain;
+          ctx.font = `600 ${textFontSize}px ${primaryFont}`;
+          ctx.fillText(localizeDigits(String(idx + 1), data.language), c1, ty);
+          ctx.fillText((m.name || '—').trim(), c2, ty, c3 - c2 - 14);
+          ctx.fillText(
+            m.idValue ? localizeDigits(m.idValue.trim(), data.language) : '—',
+            c3,
+            ty,
+            c4 - c3 - 12
+          );
+          ctx.fillText(
+            m.regNo ? localizeDigits(m.regNo.trim(), data.language) : '—',
+            c4,
+            ty,
+            bx + colSpanW - c4 - 6
+          );
+
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(bx, ty + Math.round(rowH * 0.25));
+          ctx.lineTo(bx + colSpanW, ty + Math.round(rowH * 0.25));
+          ctx.stroke();
+
+          ty += rowH;
+        }
+      });
+    }
 
     const termLabel = getTermLabelText(data.termLabelType, data.language);
-    const attachedVal = isBn
-      ? `সংযুক্তঃ ${data.attachedCampus.trim() || 'ঢাকা কলেজ'}`
-      : `Attached: ${data.attachedCampus.trim() || 'Dhaka College'}`;
+    const campusLocal = localizeCampusName(data.attachedCampus, data.language);
+    const attachedVal = isBn ? `সংযুক্তঃ ${campusLocal}` : `Attached: ${campusLocal}`;
+    const sessionLocal = data.session.trim()
+      ? localizeDigits(data.session.trim(), data.language)
+      : isBn ? '২০২৫-২০২৬' : '2025-2026';
+    const termLocal = data.termValue.trim() ? localizeTermValue(data.termValue, data.language) : '';
     const sharedMeta = [
-      `${isBn ? 'সেশন' : 'Session'}: ${data.session.trim() || (isBn ? '২০২৫-২০২৬' : '2025-2026')}`,
-      data.termValue.trim() ? `${termLabel}: ${data.termValue.trim()}` : '',
+      `${isBn ? 'সেশন' : 'Session'}: ${sessionLocal}`,
+      termLocal ? `${termLabel}: ${termLocal}` : '',
       isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University',
       attachedVal,
     ]
@@ -819,12 +1022,11 @@ export async function renderCoverPageToCanvas(
 
     ctx.textAlign = 'center';
     ctx.fillStyle = theme.headingSub;
-    ctx.font = `700 33px ${primaryFont}`;
-    ctx.fillText(sharedMeta, centerX, gY + gBoxH - 32);
+    ctx.font = `700 32px ${primaryFont}`;
+    ctx.fillText(sharedMeta, centerX, gY + gBoxH - 28, contentW - 60);
 
     // Teacher Box BELOW Group Card
-    const toY = gY + gBoxH + 44;
-    const toBoxH = Math.min(390, Math.max(290, bottomLimitY - toY));
+    const toY = gY + gBoxH + stackGap;
     drawCardShell(
       contentX,
       toY,
@@ -841,14 +1043,14 @@ export async function renderCoverPageToCanvas(
 
     const subTeacherLine = [
       data.teacherDesignation.trim(),
-      data.teacherDepartment.trim() || (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'),
+      localizeDepartment(data.teacherDepartment, data.language),
       isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka',
     ]
       .filter(Boolean)
       .join('  •  ');
     ctx.fillStyle = theme.headingSub;
     ctx.font = `600 38px ${primaryFont}`;
-    ctx.fillText(subTeacherLine, centerX, tMidY + 72);
+    ctx.fillText(subTeacherLine, centerX, tMidY + 72, contentW - 80);
   }
 
   // 8. BOTTOM BAR: STUDENT SIGNATURE (LEFT), SUBMISSION DATE (CENTER), TEACHER SIGNATURE (RIGHT)
@@ -937,6 +1139,55 @@ export async function downloadCoverPageAsPDF(data: CoverPageFormData): Promise<v
   // Exact A4 dimensions: 210mm x 297mm
   pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
   pdf.save(buildSafeFilename(data, 'pdf'));
+}
+
+/**
+ * Generates individual A4 cover pages for ANY number of students (no cap)
+ * combined into a single ready-to-print multi-page A4 PDF.
+ */
+export async function downloadBatchCoverPagesAsPDF(
+  data: CoverPageFormData,
+  onProgress?: (current: number, total: number) => void
+): Promise<number> {
+  const students = data.groupMembers.filter(
+    (m) => m.name.trim() || m.idValue.trim() || m.regNo.trim()
+  );
+  if (students.length === 0) {
+    await downloadCoverPageAsPDF({ ...data, isGroupAssignment: false });
+    return 1;
+  }
+
+  const pdf = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
+
+  const sharedCanvas = document.createElement('canvas');
+
+  for (let i = 0; i < students.length; i++) {
+    onProgress?.(i + 1, students.length);
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+
+    const m = students[i];
+    const individualData: CoverPageFormData = {
+      ...data,
+      isGroupAssignment: false,
+      studentName: m.name,
+      idValue: m.idValue,
+      regNo: m.regNo,
+    };
+
+    const canvas = await renderCoverPageToCanvas(individualData, sharedCanvas);
+    const imgData = canvas.toDataURL('image/jpeg', 0.9);
+    if (i > 0) pdf.addPage('a4', 'portrait');
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+  }
+
+  const code = (data.courseCode || 'DCU-PS').replace(/[^a-zA-Z0-9-]/g, '');
+  pdf.save(`DCU-Bulk-Covers-${code}-${students.length}pages.pdf`);
+  return students.length;
 }
 
 export async function printCoverPage(data: CoverPageFormData): Promise<void> {

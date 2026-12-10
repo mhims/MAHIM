@@ -4,12 +4,16 @@ import {
   BookOpen,
   Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
+  FileStack,
   FileText,
   GraduationCap,
   Image as ImageIcon,
   Layers,
+  ListPlus,
   Moon,
   Plus,
   Printer,
@@ -37,10 +41,13 @@ import {
 import {
   A4_HEIGHT_PX,
   A4_WIDTH_PX,
+  downloadBatchCoverPagesAsPDF,
   downloadCoverPageAsJPG,
   downloadCoverPageAsPDF,
   printCoverPage,
   renderCoverPageToCanvas,
+  toBanglaDigits,
+  toEnglishDigits,
 } from '../../utils/coverPageRenderer';
 
 interface DCUAssignmentCoverGeneratorProps {
@@ -51,15 +58,22 @@ interface DCUAssignmentCoverGeneratorProps {
 
 const STUDENT_STORAGE_KEY = 'dcu_ps_cover_student_v1';
 
+type StudentCoverMode = 'single' | 'bulk' | 'group';
+
 interface SavedStudentProfile {
   studentName: string;
   idLabelType: IdLabelType;
+  customIdLabel: string;
   idValue: string;
   regNo: string;
   session: string;
   termLabelType: TermLabelType;
   termValue: string;
   attachedCampus: string;
+  template?: CoverTemplateId;
+  language?: CoverLanguage;
+  studentMode?: StudentCoverMode;
+  groupMembers?: GroupMember[];
 }
 
 function getTodayIsoDate(): string {
@@ -92,7 +106,15 @@ const TEMPLATE_OPTIONS: {
   nameBn: string;
   nameEn: string;
   accent: string;
+  isDot?: boolean;
 }[] = [
+  {
+    id: 'website_dot',
+    nameBn: 'ওয়েবসাইট থিম (কমলা ডট)',
+    nameEn: 'Website Orange Dot',
+    accent: 'bg-orange-500',
+    isDot: true,
+  },
   {
     id: 'academic',
     nameBn: 'একাডেমিক নেভি ও গোল্ড',
@@ -123,62 +145,109 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
   const [formData, setFormData] = useState<CoverPageFormData>(() => {
     const saved = loadSavedStudentProfile();
+    const initialLang: CoverLanguage = saved.language === 'en' ? 'en' : 'bn';
+    const initialIdType: IdLabelType =
+      saved.idLabelType === 'student_id' ? 'student_id' : 'class_roll';
+    const defaultCustomId =
+      initialLang === 'bn'
+        ? initialIdType === 'student_id'
+          ? 'আইডি নং'
+          : 'ক্লাস রোল'
+        : initialIdType === 'student_id'
+        ? 'Student ID'
+        : 'Class Roll';
+
+    const savedMembers =
+      Array.isArray(saved.groupMembers) && saved.groupMembers.length > 0
+        ? saved.groupMembers
+        : [
+            {
+              id: 'm-1',
+              name: saved.studentName || '',
+              idValue: saved.idValue || '',
+              regNo: saved.regNo || '',
+            },
+            { id: 'm-2', name: '', idValue: '', regNo: '' },
+          ];
+
     return {
-      language: 'bn',
-      template: 'academic',
+      language: initialLang,
+      template: saved.template || 'website_dot',
 
       docType: 'Assignment',
-      assignmentNo: '০১',
+      assignmentNo: initialLang === 'bn' ? '০১' : '01',
       topic: '',
       courseCode: defaultCourse.code,
       courseTitleBn: defaultCourse.titleBn,
       courseTitleEn: defaultCourse.titleEn,
-      courseDisplay: 'both',
+      courseDisplay: initialLang === 'en' ? 'en' : 'both',
 
       teacherName: defaultTeacher.name,
       teacherDesignation: defaultTeacher.designation,
-      teacherDepartment: 'রাষ্ট্রবিজ্ঞান বিভাগ',
+      teacherDepartment:
+        initialLang === 'bn' ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science',
 
       studentName: saved.studentName || '',
-      idLabelType: saved.idLabelType || 'class_roll',
+      idLabelType: initialIdType,
+      customIdLabel: saved.customIdLabel || defaultCustomId,
       idValue: saved.idValue || '',
       regNo: saved.regNo || '',
-      session: saved.session || '২০২৫-২০২৬',
+      session: saved.session || (initialLang === 'bn' ? '২০২৫-২০২৬' : '2025-2026'),
       termLabelType: saved.termLabelType || 'year',
-      termValue: saved.termValue || '১ম বর্ষ (সম্মান)',
-      attachedCampus: saved.attachedCampus || 'ঢাকা কলেজ',
+      termValue:
+        saved.termValue || (initialLang === 'bn' ? '১ম বর্ষ (সম্মান)' : '1st Year (Honours)'),
+      attachedCampus:
+        saved.attachedCampus || (initialLang === 'bn' ? 'ঢাকা কলেজ' : 'Dhaka College'),
 
       submissionDate: getTodayIsoDate(),
 
       isGroupAssignment: false,
-      groupMembers: [
-        { id: 'm-1', name: saved.studentName || '', idValue: saved.idValue || '', regNo: saved.regNo || '' },
-        { id: 'm-2', name: '', idValue: '', regNo: '' },
-      ],
+      groupMembers: savedMembers,
     };
   });
 
+  const [studentMode, setStudentMode] = useState<StudentCoverMode>(() => {
+    const saved = loadSavedStudentProfile();
+    if (saved.studentMode === 'bulk' || saved.studentMode === 'group') return saved.studentMode;
+    return 'single';
+  });
+  const [bulkPreviewIdx, setBulkPreviewIdx] = useState<number>(0);
+
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(defaultTeacher.id);
   const [isRendering, setIsRendering] = useState<boolean>(true);
-  const [isExporting, setIsExporting] = useState<'pdf' | 'jpg' | 'print' | null>(null);
+  const [isExporting, setIsExporting] = useState<'pdf' | 'jpg' | 'print' | 'batch' | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [activeMobilePane, setActiveMobilePane] = useState<'form' | 'preview'>('form');
+  const [showBulkPaste, setShowBulkPaste] = useState<boolean>(false);
+  const [bulkPasteText, setBulkPasteText] = useState<string>('');
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderCounterRef = useRef<number>(0);
 
-  // Sync student personal fields to localStorage automatically (no login required)
+  const filledMembers = useMemo(
+    () =>
+      formData.groupMembers.filter((m) => m.name.trim() || m.idValue.trim() || m.regNo.trim()),
+    [formData.groupMembers]
+  );
+
+  // Sync student details & preferences to localStorage automatically (no login required)
   useEffect(() => {
     try {
       const profile: SavedStudentProfile = {
         studentName: formData.studentName,
         idLabelType: formData.idLabelType,
+        customIdLabel: formData.customIdLabel || '',
         idValue: formData.idValue,
         regNo: formData.regNo,
         session: formData.session,
         termLabelType: formData.termLabelType,
         termValue: formData.termValue,
         attachedCampus: formData.attachedCampus,
+        template: formData.template,
+        language: formData.language,
+        studentMode,
+        groupMembers: formData.groupMembers,
       };
       localStorage.setItem(STUDENT_STORAGE_KEY, JSON.stringify(profile));
     } catch {
@@ -187,13 +256,40 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
   }, [
     formData.studentName,
     formData.idLabelType,
+    formData.customIdLabel,
     formData.idValue,
     formData.regNo,
     formData.session,
     formData.termLabelType,
     formData.termValue,
     formData.attachedCampus,
+    formData.template,
+    formData.language,
+    studentMode,
+    formData.groupMembers,
   ]);
+
+  // Keep bulk preview page index aligned 1:1 with formData.groupMembers rows
+  const activeBulkList = formData.groupMembers;
+  const safeBulkIdx = Math.min(bulkPreviewIdx, Math.max(0, activeBulkList.length - 1));
+
+  // Build effective form data for live preview canvas
+  const previewFormData = useMemo<CoverPageFormData>(() => {
+    if (studentMode === 'bulk') {
+      const member = activeBulkList[safeBulkIdx];
+      return {
+        ...formData,
+        isGroupAssignment: false,
+        studentName: member?.name || '',
+        idValue: member?.idValue || '',
+        regNo: member?.regNo || '',
+      };
+    }
+    return {
+      ...formData,
+      isGroupAssignment: studentMode === 'group',
+    };
+  }, [formData, studentMode, activeBulkList, safeBulkIdx]);
 
   // Debounced live A4 canvas rendering (exact 1:1 with PDF/JPG output)
   useEffect(() => {
@@ -202,7 +298,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
     const timer = window.setTimeout(async () => {
       try {
-        const offscreen = await renderCoverPageToCanvas(formData);
+        const offscreen = await renderCoverPageToCanvas(previewFormData);
         if (renderCounterRef.current !== currentId) return;
 
         const target = previewCanvasRef.current;
@@ -225,21 +321,24 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     }, 65);
 
     return () => window.clearTimeout(timer);
-  }, [formData]);
+  }, [previewFormData]);
 
   const isBn = formData.language === 'bn';
 
-  // Switch language and smartly adapt untouched default Bangla/English values
+  // Switch language and smartly adapt course display, numerals, labels, & default values
   const handleLanguageChange = (nextLang: CoverLanguage) => {
     if (nextLang === formData.language) return;
     setFormData((prev) => {
-      let nextSession = prev.session;
-      if (nextLang === 'en' && prev.session.trim() === '২০২৫-২০২৬') nextSession = '2025-2026';
-      if (nextLang === 'bn' && prev.session.trim() === '2025-2026') nextSession = '২০২৫-২০২৬';
+      const nextSession =
+        nextLang === 'en' ? toEnglishDigits(prev.session) : toBanglaDigits(prev.session);
 
       let nextCampus = prev.attachedCampus;
-      if (nextLang === 'en' && prev.attachedCampus.trim() === 'ঢাকা কলেজ') nextCampus = 'Dhaka College';
-      if (nextLang === 'bn' && prev.attachedCampus.trim().toLowerCase() === 'dhaka college') nextCampus = 'ঢাকা কলেজ';
+      if (nextLang === 'en' && prev.attachedCampus.trim() === 'ঢাকা কলেজ') {
+        nextCampus = 'Dhaka College';
+      }
+      if (nextLang === 'bn' && prev.attachedCampus.trim().toLowerCase() === 'dhaka college') {
+        nextCampus = 'ঢাকা কলেজ';
+      }
 
       let nextDept = prev.teacherDepartment;
       if (nextLang === 'en' && prev.teacherDepartment.trim() === 'রাষ্ট্রবিজ্ঞান বিভাগ') {
@@ -247,8 +346,8 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       }
       if (
         nextLang === 'bn' &&
-        (prev.teacherDepartment.trim() === 'Department of Political Science' ||
-          prev.teacherDepartment.trim() === 'Political Science')
+        (prev.teacherDepartment.trim().toLowerCase() === 'department of political science' ||
+          prev.teacherDepartment.trim().toLowerCase() === 'political science')
       ) {
         nextDept = 'রাষ্ট্রবিজ্ঞান বিভাগ';
       }
@@ -256,6 +355,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       let nextTermVal = prev.termValue;
       const termPairs: [string, string][] = [
         ['১ম বর্ষ (সম্মান)', '1st Year (Honours)'],
+        ['১ম বর্ষ (অনার্স)', '1st Year (Honours)'],
         ['১ম বর্ষ', '1st Year'],
         ['১ম সেমিস্টার', '1st Semester'],
         ['২য় সেমিস্টার', '2nd Semester'],
@@ -263,21 +363,45 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       ];
       for (const [bnV, enV] of termPairs) {
         if (nextLang === 'en' && prev.termValue.trim() === bnV) nextTermVal = enV;
-        if (nextLang === 'bn' && prev.termValue.trim() === enV) nextTermVal = bnV;
+        if (nextLang === 'bn' && prev.termValue.trim().toLowerCase() === enV.toLowerCase()) {
+          nextTermVal = bnV;
+        }
+      }
+      if (nextTermVal === prev.termValue) {
+        nextTermVal = nextLang === 'en' ? toEnglishDigits(prev.termValue) : toBanglaDigits(prev.termValue);
       }
 
-      let nextAssignNo = prev.assignmentNo;
-      if (nextLang === 'en' && prev.assignmentNo === '০১') nextAssignNo = '01';
-      if (nextLang === 'bn' && prev.assignmentNo === '01') nextAssignNo = '০১';
+      const nextAssignNo =
+        nextLang === 'en' ? toEnglishDigits(prev.assignmentNo) : toBanglaDigits(prev.assignmentNo);
+
+      let nextCustomId = prev.customIdLabel || '';
+      if (nextLang === 'en') {
+        if (nextCustomId === 'ক্লাস রোল' || !nextCustomId) nextCustomId = 'Class Roll';
+        else if (nextCustomId === 'রোল' || nextCustomId === 'রোল নং') nextCustomId = 'Roll No.';
+        else if (nextCustomId === 'আইডি নং' || nextCustomId === 'আইডি') nextCustomId = 'Student ID';
+      } else {
+        if (nextCustomId.toLowerCase() === 'class roll' || !nextCustomId) nextCustomId = 'ক্লাস রোল';
+        else if (nextCustomId.toLowerCase() === 'roll' || nextCustomId.toLowerCase() === 'roll no.') {
+          nextCustomId = 'রোল নং';
+        } else if (nextCustomId.toLowerCase() === 'student id' || nextCustomId.toLowerCase() === 'id') {
+          nextCustomId = 'আইডি নং';
+        }
+      }
+
+      // When switching to English, ensure only English Course Title renders by default unless changed
+      const nextCourseDisplay: CourseNameDisplay =
+        nextLang === 'en' ? 'en' : prev.courseDisplay === 'en' ? 'both' : prev.courseDisplay;
 
       return {
         ...prev,
         language: nextLang,
+        courseDisplay: nextCourseDisplay,
         session: nextSession,
         attachedCampus: nextCampus,
         teacherDepartment: nextDept,
         termValue: nextTermVal,
         assignmentNo: nextAssignNo,
+        customIdLabel: nextCustomId,
       };
     });
   };
@@ -385,15 +509,59 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     });
   };
 
-  const addGroupMember = () => {
-    if (formData.groupMembers.length >= 6) return;
+  const handleModeSwitch = (mode: StudentCoverMode) => {
+    setStudentMode(mode);
+    setFormData((prev) => ({
+      ...prev,
+      isGroupAssignment: mode === 'group',
+    }));
+  };
+
+  const addGroupMembersCount = (count = 1) => {
     setFormData((prev) => ({
       ...prev,
       groupMembers: [
         ...prev.groupMembers,
-        { id: `m-${Date.now()}`, name: '', idValue: '', regNo: '' },
+        ...Array.from({ length: count }, (_, idx) => ({
+          id: `m-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          name: '',
+          idValue: '',
+          regNo: '',
+        })),
       ],
     }));
+  };
+
+  const handleApplyBulkPaste = () => {
+    const lines = bulkPasteText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    const parsed: GroupMember[] = lines.map((rawLine, i) => {
+      // Strip optional leading serial numbers like "1. " or "1) "
+      const line = rawLine.replace(/^\d+[.)]\s+/, '');
+      // Split by comma, tab, pipe, semicolon, or " - "
+      const parts = line
+        .split(/\s*(?:,|\t|\||;|\s-\s)\s*/)
+        .map((p) => p.trim())
+        .filter((p, idx, arr) => idx < 3 && (p !== '' || arr.length <= 3));
+      return {
+        id: `m-bulk-${Date.now()}-${i}`,
+        name: parts[0] || '',
+        idValue: parts[1] || '',
+        regNo: parts[2] || '',
+      };
+    });
+
+    setFormData((prev) => ({
+      ...prev,
+      groupMembers: parsed,
+    }));
+    setBulkPreviewIdx(0);
+    setBulkPasteText('');
+    setShowBulkPaste(false);
   };
 
   const removeGroupMember = (idx: number) => {
@@ -406,26 +574,45 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
   const handleResetStudentProfile = () => {
     localStorage.removeItem(STUDENT_STORAGE_KEY);
+    setBulkPreviewIdx(0);
     setFormData((prev) => ({
       ...prev,
       studentName: '',
+      idLabelType: 'class_roll',
+      customIdLabel: prev.language === 'bn' ? 'ক্লাস রোল' : 'Class Roll',
       idValue: '',
       regNo: '',
       session: prev.language === 'bn' ? '২০২৫-২০২৬' : '2025-2026',
       termLabelType: 'year',
       termValue: prev.language === 'bn' ? '১ম বর্ষ (সম্মান)' : '1st Year (Honours)',
       attachedCampus: prev.language === 'bn' ? 'ঢাকা কলেজ' : 'Dhaka College',
+      groupMembers: [
+        { id: 'm-1', name: '', idValue: '', regNo: '' },
+        { id: 'm-2', name: '', idValue: '', regNo: '' },
+      ],
     }));
   };
 
-  const handleExport = async (mode: 'pdf' | 'jpg' | 'print') => {
-    setIsExporting(mode);
+  const handleExport = async (mode: 'pdf' | 'jpg' | 'print' | 'batch') => {
+    const effectiveMode = mode === 'pdf' && studentMode === 'bulk' ? 'batch' : mode;
+    setIsExporting(effectiveMode);
+    setBatchProgress(null);
     try {
-      if (mode === 'pdf') await downloadCoverPageAsPDF(formData);
-      if (mode === 'jpg') await downloadCoverPageAsJPG(formData);
-      if (mode === 'print') await printCoverPage(formData);
+      const exportData: CoverPageFormData = {
+        ...formData,
+        isGroupAssignment: studentMode === 'group',
+      };
+      if (effectiveMode === 'pdf') await downloadCoverPageAsPDF(exportData);
+      if (effectiveMode === 'jpg') await downloadCoverPageAsJPG(exportData);
+      if (effectiveMode === 'print') await printCoverPage(exportData);
+      if (effectiveMode === 'batch') {
+        await downloadBatchCoverPagesAsPDF(exportData, (current, total) => {
+          setBatchProgress({ current, total });
+        });
+      }
     } finally {
       setIsExporting(null);
+      setBatchProgress(null);
     }
   };
 
@@ -437,11 +624,19 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     });
   };
 
+  // Only "Class Roll" and "Student ID" presets (no duplicate "Roll No.") + editable label input
   const idTypeOptions: { id: IdLabelType; bn: string; en: string }[] = [
-    { id: 'roll', bn: 'রোল নং', en: 'Roll No.' },
     { id: 'class_roll', bn: 'ক্লাস রোল', en: 'Class Roll' },
     { id: 'student_id', bn: 'আইডি নং', en: 'Student ID' },
   ];
+
+  const handleSelectIdType = (opt: { id: IdLabelType; bn: string; en: string }) => {
+    setFormData((p) => ({
+      ...p,
+      idLabelType: opt.id,
+      customIdLabel: isBn ? opt.bn : opt.en,
+    }));
+  };
 
   const termTypeOptions: { id: TermLabelType; bn: string; en: string }[] = [
     { id: 'year', bn: 'বর্ষ', en: 'Year' },
@@ -455,14 +650,21 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     { id: 'en', bn: 'শুধু English', en: 'English Only' },
   ];
 
+  const filledMemberCount = useMemo(
+    () =>
+      formData.groupMembers.filter((m) => m.name.trim() || m.idValue.trim() || m.regNo.trim())
+        .length,
+    [formData.groupMembers]
+  );
+
   return (
     <div className="min-h-screen bg-[#fafaf9] dark:bg-[#090d16] text-zinc-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-200 selection:bg-amber-500 selection:text-black relative overflow-x-hidden pb-20 lg:pb-12">
       {/* Website's Signature Orange Dot-Dot Background */}
       <div
-        className="fixed inset-0 pointer-events-none z-0 opacity-45 dark:opacity-20"
+        className="fixed inset-0 pointer-events-none z-0 opacity-60 dark:opacity-25"
         style={{
-          backgroundImage: 'radial-gradient(#f97316 0.8px, transparent 0.8px)',
-          backgroundSize: '24px 24px',
+          backgroundImage: 'radial-gradient(#f97316 0.9px, transparent 0.9px)',
+          backgroundSize: '22px 22px',
         }}
       />
 
@@ -475,10 +677,10 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               type="button"
               onClick={onBack}
               className="px-2.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
-              title="পোর্টালে ফিরে যান"
+              title={isBn ? 'পোর্টালে ফিরে যান' : 'Back to Portal'}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">পোর্টালে ফিরুন</span>
+              <span className="hidden sm:inline">{isBn ? 'পোর্টালে ফিরুন' : 'Back'}</span>
             </button>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -497,10 +699,12 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
             <div className="min-w-0 leading-tight">
               <h1 className="text-xs sm:text-sm font-black text-zinc-900 dark:text-zinc-100 truncate">
-                অ্যাসাইনমেন্ট কভার পেজ জেনারেটর
+                {isBn ? 'অ্যাসাইনমেন্ট কভার পেজ জেনারেটর' : 'Assignment Cover Page Generator'}
               </h1>
               <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 truncate">
-                ঢাকা সেন্ট্রাল ইউনিভার্সিটি • সংযুক্তঃ ঢাকা কলেজ
+                {isBn
+                  ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি • সংযুক্তঃ ঢাকা কলেজ'
+                  : 'Dhaka Central University • Attached: Dhaka College'}
               </p>
             </div>
           </div>
@@ -536,17 +740,19 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               type="button"
               onClick={handleCopyCoverLink}
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/60 hover:border-amber-500/50 text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer"
-              title="mahims.com/ps/cover লিংক কপি করুন"
+              title="mahims.com/ps/cover"
             >
               {copiedLink ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-600 dark:text-emerald-400">কপি হয়েছে</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    {isBn ? 'কপি হয়েছে' : 'Copied'}
+                  </span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-amber-500" />
-                  <span>লিংক কপি</span>
+                  <span>{isBn ? 'লিংক কপি' : 'Copy Link'}</span>
                 </>
               )}
             </button>
@@ -565,7 +771,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
       {/* Main Container */}
       <main className="relative z-10 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7 flex-1">
-        {/* Intro Strip (Clean typography without badge clutter) */}
+        {/* Intro Strip */}
         <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
@@ -591,7 +797,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   : 'text-zinc-600 dark:text-zinc-300'
               }`}
             >
-              তথ্য লিখুন
+              {isBn ? 'তথ্য লিখুন' : 'Edit Form'}
             </button>
             <button
               type="button"
@@ -602,27 +808,27 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   : 'text-zinc-600 dark:text-zinc-300'
               }`}
             >
-              A4 প্রিভিউ দেখুন
+              {isBn ? 'A4 প্রিভিউ দেখুন' : 'A4 Preview'}
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ===================================================================== */}
-          {/* LEFT COLUMN: SMART FORM (7 cols on Desktop)                           */}
+          {/* LEFT COLUMN: SMART FORM                                               */}
           {/* ===================================================================== */}
           <div
             className={`lg:col-span-6 xl:col-span-6 space-y-5 ${
               activeMobilePane === 'preview' ? 'hidden lg:block' : 'block'
             }`}
           >
-            {/* 1. Template & Language / Document Type Card */}
+            {/* 1. Template & Document Type Card */}
             <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-500" />
                   <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                    {isBn ? '১. ডিজাইন ও ডকুমেন্টের ধরন' : '1. Template & Document Type'}
+                    {isBn ? '১. থিম ডিজাইন ও ডকুমেন্টের ধরন' : '1. Cover Theme & Document Type'}
                   </h3>
                 </div>
                 <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
@@ -630,8 +836,8 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </span>
               </div>
 
-              {/* Template Selector */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* 4 Template Themes (Website Orange Dot + Classic + Academic + Boxed) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {TEMPLATE_OPTIONS.map((tpl) => {
                   const active = formData.template === tpl.id;
                   return (
@@ -645,7 +851,18 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                           : 'border-zinc-200 dark:border-zinc-800 hover:border-amber-500/40 bg-zinc-50/70 dark:bg-zinc-900/40'
                       }`}
                     >
-                      <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${tpl.accent}`} />
+                      <span
+                        className={`w-4 h-4 rounded-md shrink-0 border border-black/10 ${tpl.accent}`}
+                        style={
+                          tpl.isDot
+                            ? {
+                                backgroundColor: '#fffdfa',
+                                backgroundImage: 'radial-gradient(#f97316 1.2px, transparent 1.2px)',
+                                backgroundSize: '5px 5px',
+                              }
+                            : undefined
+                        }
+                      />
                       <span className="text-xs font-bold text-zinc-800 dark:text-zinc-100 leading-snug">
                         {isBn ? tpl.nameBn : tpl.nameEn}
                       </span>
@@ -681,14 +898,14 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     type="text"
                     value={formData.assignmentNo}
                     onChange={(e) => setFormData((p) => ({ ...p, assignmentNo: e.target.value }))}
-                    placeholder={isBn ? 'যেমন: ০১ (ফাঁকা রাখা যাবে)' : 'e.g. 01 (or leave blank)'}
+                    placeholder={isBn ? 'যেমন: ০১ (ফাঁকা রাখা যাবে)' : 'e.g. 01 (optional)'}
                     className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
               </div>
             </section>
 
-            {/* 2. Course Details (Two-Way Auto-Fill!) & Assignment Topic */}
+            {/* 2. Course Details (Two-Way Auto-Fill) & Assignment Topic */}
             <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -699,7 +916,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </div>
                 <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
-                  {isBn ? 'কোড বা নাম লিখলে অটো বসবে' : 'Two-way auto-fill active'}
+                  {isBn ? 'কোড বা নাম লিখলে অটো বসবে' : 'Two-way auto-fill'}
                 </span>
               </div>
 
@@ -747,7 +964,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <datalist id="dcu-course-codes">
                     {INITIAL_PS_COURSES.map((c) => (
                       <option key={c.code} value={c.code}>
-                        {c.titleBn}
+                        {isBn ? c.titleBn : c.titleEn}
                       </option>
                     ))}
                   </datalist>
@@ -776,7 +993,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </div>
               </div>
 
-              {/* Bangla & English Course Name Inputs (Both trigger 2-way autofill) */}
+              {/* Bangla & English Course Name Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -840,39 +1057,72 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               </div>
             </section>
 
-            {/* 3. Student / Group Info (FIRST on cover page) */}
+            {/* 3. Student / Bulk Multi-Page / Group Info */}
             <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {formData.isGroupAssignment ? (
-                    <Users className="w-4 h-4 text-amber-500" />
-                  ) : (
-                    <User className="w-4 h-4 text-amber-500" />
-                  )}
-                  <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                    {isBn ? '৩. শিক্ষার্থীর তথ্য (Submitted By)' : '3. Submitted By (Student Info)'}
-                  </h3>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {studentMode === 'bulk' ? (
+                      <FileStack className="w-4 h-4 text-amber-500" />
+                    ) : studentMode === 'group' ? (
+                      <Users className="w-4 h-4 text-amber-500" />
+                    ) : (
+                      <User className="w-4 h-4 text-amber-500" />
+                    )}
+                    <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                      {isBn ? '৩. শিক্ষার্থীর তথ্য (Submitted By)' : '3. Submitted By (Student Info)'}
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {studentMode === 'bulk'
+                      ? isBn
+                        ? 'একই অ্যাসাইনমেন্টে সবার জন্য আলাদা পেজ তৈরি হয়ে ১টি PDF-এ সেভ হবে।'
+                        : 'Generates 1 individual A4 cover page per student inside a single multi-page PDF.'
+                      : studentMode === 'group'
+                      ? isBn
+                        ? 'একটি কভার পেজেই গ্রুপের সব শিক্ষার্থীর নাম দেখাবে।'
+                        : 'Lists all group members together on one cover page.'
+                      : isBn
+                      ? 'নাম, রোল ও রেজিস্ট্রেশন এই ব্রাউজারে অটো সেভ থাকবে।'
+                      : 'Your name, roll, and registration auto-save in this browser.'}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {/* Individual vs Group Toggle */}
+                <div className="flex items-center gap-1.5">
+                  {/* 3 Modes: Single | Bulk Multi-Page PDF | Group Table */}
                   <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
                     <button
                       type="button"
-                      onClick={() => setFormData((p) => ({ ...p, isGroupAssignment: false }))}
+                      onClick={() => handleModeSwitch('single')}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                        !formData.isGroupAssignment
+                        studentMode === 'single'
                           ? 'bg-amber-500 text-black'
                           : 'text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
-                      {isBn ? 'একক' : 'Individual'}
+                      {isBn ? 'একক' : 'Single'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFormData((p) => ({ ...p, isGroupAssignment: true }))}
+                      onClick={() => handleModeSwitch('bulk')}
+                      title={
+                        isBn
+                          ? '১০+ জনের আলাদা আলাদা কভার পেজ একটি PDF-এ ডাউনলোড করুন'
+                          : 'Bulk individual cover pages in one PDF'
+                      }
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                        formData.isGroupAssignment
+                        studentMode === 'bulk'
+                          ? 'bg-amber-500 text-black'
+                          : 'text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      {isBn ? 'বাল্ক (PDF)' : 'Bulk PDF'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch('group')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        studentMode === 'group'
                           ? 'bg-amber-500 text-black'
                           : 'text-zinc-600 dark:text-zinc-300'
                       }`}
@@ -892,31 +1142,43 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </div>
               </div>
 
-              {/* Roll / ID Label Selector (Required: Class Roll vs ID vs Roll No) */}
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {isBn ? 'রোল নাকি আইডি কোনটা লিখবেন?' : 'Select Roll / ID Label'}
+              {/* Roll/ID Selector: ONLY Class Roll & Student ID + Editable Label Field */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                  {isBn
+                    ? 'ক্লাস রোল / আইডি নির্বাচন করুন (চাইলে লেবেল এডিট করে শুধু রোল লিখতে পারবেন)'
+                    : 'Select Class Roll / ID (Edit label anytime)'}
                 </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {idTypeOptions.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setFormData((p) => ({ ...p, idLabelType: opt.id }))}
-                      className={`px-2 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                        formData.idLabelType === opt.id
-                          ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black border-zinc-900 dark:border-amber-500'
-                          : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
-                      }`}
-                    >
-                      {isBn ? opt.bn : opt.en}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div className="sm:col-span-7 grid grid-cols-2 gap-1.5">
+                    {idTypeOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectIdType(opt)}
+                        className={`px-2 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          formData.idLabelType === opt.id
+                            ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black border-zinc-900 dark:border-amber-500'
+                            : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
+                        }`}
+                      >
+                        {isBn ? opt.bn : opt.en}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.customIdLabel || ''}
+                    onChange={(e) => setFormData((p) => ({ ...p, customIdLabel: e.target.value }))}
+                    placeholder={isBn ? 'লেবেল এডিট: রোল / ক্লাস রোল' : 'Label: Roll / Class Roll'}
+                    title={isBn ? 'কভার পেজে প্রদর্শিত লেবেল এডিট করুন' : 'Edit printed label'}
+                    className="sm:col-span-5 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  />
                 </div>
               </div>
 
-              {/* Individual vs Group Fields */}
-              {!formData.isGroupAssignment ? (
+              {/* Single vs Bulk / Group Member Fields */}
+              {studentMode === 'single' ? (
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -934,9 +1196,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                        {isBn
-                          ? idTypeOptions.find((x) => x.id === formData.idLabelType)?.bn
-                          : idTypeOptions.find((x) => x.id === formData.idLabelType)?.en}
+                        {formData.customIdLabel?.trim() || (isBn ? 'ক্লাস রোল' : 'Class Roll')}
                       </label>
                       <input
                         type="text"
@@ -962,65 +1222,179 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {formData.groupMembers.map((member, idx) => (
-                    <div
-                      key={member.id}
-                      className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                          {isBn ? `সদস্য #${idx + 1}` : `Member #${idx + 1}`}
-                        </span>
-                        {formData.groupMembers.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeGroupMember(idx)}
-                            className="p-1 text-zinc-400 hover:text-red-500 transition cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                        <input
-                          type="text"
-                          value={member.name}
-                          onChange={(e) => handleGroupMemberChange(idx, 'name', e.target.value)}
-                          placeholder={isBn ? 'নাম' : 'Name'}
-                          className="sm:col-span-5 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
-                        />
-                        <input
-                          type="text"
-                          value={member.idValue}
-                          onChange={(e) => handleGroupMemberChange(idx, 'idValue', e.target.value)}
-                          placeholder={
-                            isBn
-                              ? idTypeOptions.find((x) => x.id === formData.idLabelType)?.bn
-                              : idTypeOptions.find((x) => x.id === formData.idLabelType)?.en
-                          }
-                          className="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
-                        />
-                        <input
-                          type="text"
-                          value={member.regNo}
-                          onChange={(e) => handleGroupMemberChange(idx, 'regNo', e.target.value)}
-                          placeholder={isBn ? 'রেজি. নং' : 'Reg. No.'}
-                          className="sm:col-span-4 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
-                        />
-                      </div>
+                <div className="space-y-3">
+                  {/* Bulk Mode Info Banner */}
+                  {studentMode === 'bulk' && (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+                      <span>
+                        {isBn
+                          ? `কোর্স, টপিক, শিক্ষক ও সেশন সবার একই থাকবে — শুধু প্রতিটি শিক্ষার্থীর আলাদা A4 পেজ মিলে ১টি ${filledMemberCount || formData.groupMembers.length} পেজের PDF হবে।`
+                          : `Shared course/teacher/session across all ${filledMemberCount || formData.groupMembers.length} pages in one PDF (PDF only).`}
+                      </span>
                     </div>
-                  ))}
-                  {formData.groupMembers.length < 6 && (
+                  )}
+
+                  {/* Bulk Paste Helper Toggle + Member Count */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-zinc-600 dark:text-zinc-300">
+                      {isBn
+                        ? `তালিকায়: ${formData.groupMembers.length} জন (পূরণকৃত: ${filledMemberCount} জন)`
+                        : `Students: ${formData.groupMembers.length} (Filled: ${filledMemberCount})`}
+                    </span>
                     <button
                       type="button"
-                      onClick={addGroupMember}
-                      className="w-full py-2 rounded-xl border border-dashed border-amber-500/60 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      onClick={() => setShowBulkPaste(!showBulkPaste)}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-amber-500/20 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ListPlus className="w-3.5 h-3.5" />
+                      <span>{isBn ? 'একসাথে লিস্ট পেস্ট করুন (Excel / মেসেজ)' : 'Bulk Paste List'}</span>
+                    </button>
+                  </div>
+
+                  {showBulkPaste && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                      <p className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        {isBn
+                          ? 'প্রতি লাইনে: নাম, রোল, রেজিস্ট্রেশন (কমা / Tab / হাইফেন দিয়ে) পেস্ট করে "লিস্টে যোগ করুন" চাপুন:'
+                          : 'One student per line (Name, Roll, Reg No):'}
+                      </p>
+                      <textarea
+                        rows={5}
+                        value={bulkPasteText}
+                        onChange={(e) => setBulkPasteText(e.target.value)}
+                        placeholder={
+                          isBn
+                            ? 'মাহিম, ১০১, ২৩১০৪৫০১\nরাফি, ১০২, ২৩১০৪৫০২\nসাদিয়া, ১০৩, ২৩১০৪৫০৩'
+                            : 'Mahim, 101, 23104501\nRafi, 102, 23104502'
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-mono focus:outline-hidden focus:border-amber-500"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowBulkPaste(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                        >
+                          {isBn ? 'বাতিল' : 'Cancel'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleApplyBulkPaste}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-black cursor-pointer"
+                        >
+                          {isBn ? 'লিস্টে যোগ করুন' : 'Apply List'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                    {formData.groupMembers.map((member, idx) => (
+                      <div
+                        key={member.id}
+                        onClick={() => {
+                          if (studentMode === 'bulk') setBulkPreviewIdx(idx);
+                        }}
+                        className={`p-3 rounded-xl border space-y-2 transition ${
+                          studentMode === 'bulk' && safeBulkIdx === idx
+                            ? 'bg-amber-500/5 border-amber-500/60 dark:bg-amber-500/10'
+                            : 'bg-zinc-50 dark:bg-zinc-900/70 border-zinc-200 dark:border-zinc-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                              {isBn
+                                ? studentMode === 'bulk'
+                                  ? `পেজ #${idx + 1} (শিক্ষার্থী)`
+                                  : `শিক্ষার্থী #${idx + 1}`
+                                : studentMode === 'bulk'
+                                ? `Page #${idx + 1}`
+                                : `Student #${idx + 1}`}
+                            </span>
+                            {studentMode === 'bulk' && safeBulkIdx === idx && (
+                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                • {isBn ? 'প্রিভিউতে দেখাচ্ছে' : 'Previewing'}
+                              </span>
+                            )}
+                          </div>
+                          {formData.groupMembers.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeGroupMember(idx);
+                              }}
+                              className="p-1 text-zinc-400 hover:text-red-500 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <input
+                            type="text"
+                            value={member.name}
+                            onChange={(e) => handleGroupMemberChange(idx, 'name', e.target.value)}
+                            placeholder={isBn ? 'নাম' : 'Name'}
+                            className="sm:col-span-5 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
+                          />
+                          <input
+                            type="text"
+                            value={member.idValue}
+                            onChange={(e) => handleGroupMemberChange(idx, 'idValue', e.target.value)}
+                            placeholder={formData.customIdLabel?.trim() || (isBn ? 'ক্লাস রোল' : 'Class Roll')}
+                            className="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
+                          />
+                          <input
+                            type="text"
+                            value={member.regNo}
+                            onChange={(e) => handleGroupMemberChange(idx, 'regNo', e.target.value)}
+                            placeholder={isBn ? 'রেজি. নং' : 'Reg. No.'}
+                            className="sm:col-span-4 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold focus:outline-hidden focus:border-amber-500"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Quick Add Rows + Bulk Multi-Page PDF Export */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => addGroupMembersCount(1)}
+                      className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl border border-dashed border-amber-500/70 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>{isBn ? 'আরও সদস্য যোগ করুন (সর্বোচ্চ ৬ জন)' : 'Add Group Member (Max 6)'}</span>
+                      <span>{isBn ? '+১ জন যোগ করুন' : 'Add Student'}</span>
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={() => addGroupMembersCount(5)}
+                      className="py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-amber-500/50 text-zinc-700 dark:text-zinc-200 text-xs font-bold cursor-pointer"
+                    >
+                      {isBn ? '+৫ জন' : '+5 Rows'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isExporting !== null || filledMemberCount === 0}
+                      onClick={() => handleExport('batch')}
+                      className="flex-1 min-w-[190px] py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-black text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+                    >
+                      <FileStack className="w-3.5 h-3.5" />
+                      <span>
+                        {isExporting === 'batch' && batchProgress
+                          ? isBn
+                            ? `PDF তৈরি হচ্ছে (${batchProgress.current}/${batchProgress.total})...`
+                            : `Building (${batchProgress.current}/${batchProgress.total})...`
+                          : isBn
+                          ? `সবার আলাদা পেজ ১টি PDF (${filledMemberCount} পেজ)`
+                          : `Download Multi-Page PDF (${filledMemberCount})`}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1111,14 +1485,12 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                     {isBn ? 'জমা দেওয়ার তারিখ' : 'Submission Date'}
                   </label>
-                  <div className="relative">
-                    <input
-                      type="date"
-                      value={formData.submissionDate}
-                      onChange={(e) => setFormData((p) => ({ ...p, submissionDate: e.target.value }))}
-                      className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                    />
-                  </div>
+                  <input
+                    type="date"
+                    value={formData.submissionDate}
+                    onChange={(e) => setFormData((p) => ({ ...p, submissionDate: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  />
                 </div>
               </div>
             </section>
@@ -1211,60 +1583,132 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
           >
             {/* Primary Action Bar */}
             <div className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-3.5 sm:p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-amber-500" />
                   <span className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white">
                     {isBn ? 'লাইভ A4 প্রিভিউ (210 × 297 mm)' : 'Live A4 Preview (210 × 297 mm)'}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                  {isRendering ? (isBn ? 'আপডেট হচ্ছে...' : 'Rendering...') : isBn ? 'প্রিন্টের জন্য প্রস্তুত' : 'Ready'}
-                </span>
+
+                {studentMode === 'bulk' ? (
+                  <div className="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700">
+                    <button
+                      type="button"
+                      disabled={safeBulkIdx <= 0}
+                      onClick={() => setBulkPreviewIdx((i) => Math.max(0, i - 1))}
+                      className="p-0.5 text-zinc-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
+                      aria-label="Previous cover page"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
+                      {isBn
+                        ? `পেজ ${safeBulkIdx + 1} / ${activeBulkList.length}`
+                        : `Page ${safeBulkIdx + 1} / ${activeBulkList.length}`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeBulkIdx >= activeBulkList.length - 1}
+                      onClick={() =>
+                        setBulkPreviewIdx((i) => Math.min(activeBulkList.length - 1, i + 1))
+                      }
+                      className="p-0.5 text-zinc-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
+                      aria-label="Next cover page"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                    {isRendering
+                      ? isBn
+                        ? 'আপডেট হচ্ছে...'
+                        : 'Rendering...'
+                      : isBn
+                      ? 'প্রিন্টের জন্য প্রস্তুত'
+                      : 'Ready'}
+                  </span>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  disabled={isExporting !== null}
-                  onClick={() => handleExport('pdf')}
-                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer shadow-xs"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>
-                    {isExporting === 'pdf'
-                      ? isBn ? 'তৈরি হচ্ছে...' : 'Exporting...'
-                      : isBn ? 'A4 PDF ডাউনলোড' : 'Download A4 PDF'}
-                  </span>
-                </button>
+              {studentMode === 'bulk' ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={isExporting !== null || filledMemberCount === 0}
+                    onClick={() => handleExport('batch')}
+                    className="w-full px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer shadow-xs"
+                  >
+                    <FileStack className="w-4 h-4" />
+                    <span>
+                      {isExporting === 'batch' && batchProgress
+                        ? isBn
+                          ? `মাল্টি-পেজ PDF তৈরি হচ্ছে (${batchProgress.current}/${batchProgress.total})...`
+                          : `Generating Multi-Page PDF (${batchProgress.current}/${batchProgress.total})...`
+                        : isBn
+                        ? `সবাইকে একসাথে A4 PDF ডাউনলোড (${filledMemberCount}টি পেজ)`
+                        : `Download All Pages in One A4 PDF (${filledMemberCount} Pages)`}
+                    </span>
+                  </button>
+                  <p className="text-[11px] font-semibold text-center text-zinc-500 dark:text-zinc-400">
+                    {isBn
+                      ? 'বাল্ক মোডে বেশি পেজ থাকায় শুধুমাত্র মাল্টি-পেজ A4 PDF ডাউনলোড প্রযোজ্য।'
+                      : 'Bulk mode exports strictly as a single multi-page A4 PDF.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={isExporting !== null}
+                    onClick={() => handleExport('pdf')}
+                    className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer shadow-xs"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>
+                      {isExporting === 'pdf'
+                        ? isBn
+                          ? 'তৈরি হচ্ছে...'
+                          : 'Exporting...'
+                        : isBn
+                        ? 'A4 PDF ডাউনলোড'
+                        : 'Download A4 PDF'}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isExporting !== null}
-                  onClick={() => handleExport('jpg')}
-                  className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-800 dark:hover:bg-zinc-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer shadow-xs"
-                >
-                  <ImageIcon className="w-4 h-4 text-amber-400" />
-                  <span>
-                    {isExporting === 'jpg'
-                      ? isBn ? 'তৈরি হচ্ছে...' : 'Exporting...'
-                      : isBn ? 'A4 JPG ডাউনলোড' : 'Download A4 JPG'}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={isExporting !== null}
+                    onClick={() => handleExport('jpg')}
+                    className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-800 dark:hover:bg-zinc-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer shadow-xs"
+                  >
+                    <ImageIcon className="w-4 h-4 text-amber-400" />
+                    <span>
+                      {isExporting === 'jpg'
+                        ? isBn
+                          ? 'তৈরি হচ্ছে...'
+                          : 'Exporting...'
+                        : isBn
+                        ? 'A4 JPG ডাউনলোড'
+                        : 'Download A4 JPG'}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isExporting !== null}
-                  onClick={() => handleExport('print')}
-                  className="px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800/70 dark:hover:bg-zinc-700 disabled:opacity-60 text-zinc-800 dark:text-zinc-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer border border-zinc-200 dark:border-zinc-700"
-                >
-                  <Printer className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    disabled={isExporting !== null}
+                    onClick={() => handleExport('print')}
+                    className="px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800/70 dark:hover:bg-zinc-700 disabled:opacity-60 text-zinc-800 dark:text-zinc-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer border border-zinc-200 dark:border-zinc-700"
+                  >
+                    <Printer className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Crisp White A4 Sheet Container */}
+            {/* Crisp A4 Sheet Container */}
             <div className="bg-zinc-200/70 dark:bg-zinc-900/70 p-2 sm:p-4 rounded-2xl border border-zinc-300/70 dark:border-zinc-800">
               <div className="relative w-full aspect-[210/297] bg-white rounded-sm shadow-xl overflow-hidden border border-zinc-200">
                 <canvas
@@ -1281,30 +1725,56 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
       {/* Mobile Bottom Sticky Export Bar */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0d121f]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-        <button
-          type="button"
-          disabled={isExporting !== null}
-          onClick={() => handleExport('pdf')}
-          className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>A4 PDF</span>
-        </button>
-        <button
-          type="button"
-          disabled={isExporting !== null}
-          onClick={() => handleExport('jpg')}
-          className="flex-1 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
-          <span>A4 JPG</span>
-        </button>
+        {studentMode === 'bulk' ? (
+          <button
+            type="button"
+            disabled={isExporting !== null || filledMemberCount === 0}
+            onClick={() => handleExport('batch')}
+            className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <FileStack className="w-3.5 h-3.5" />
+            <span>
+              {isExporting === 'batch' && batchProgress
+                ? `${batchProgress.current}/${batchProgress.total}...`
+                : isBn
+                ? `বাল্ক PDF (${filledMemberCount} পেজ)`
+                : `Bulk PDF (${filledMemberCount})`}
+            </span>
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={isExporting !== null}
+              onClick={() => handleExport('pdf')}
+              className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>A4 PDF</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExporting !== null}
+              onClick={() => handleExport('jpg')}
+              className="flex-1 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+              <span>A4 JPG</span>
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={() => setActiveMobilePane(activeMobilePane === 'form' ? 'preview' : 'form')}
           className="px-3 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer"
         >
-          {activeMobilePane === 'form' ? 'প্রিভিউ' : 'এডিট'}
+          {activeMobilePane === 'form'
+            ? isBn
+              ? 'প্রিভিউ'
+              : 'Preview'
+            : isBn
+            ? 'এডিট'
+            : 'Edit'}
         </button>
       </div>
     </div>

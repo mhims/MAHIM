@@ -1,8 +1,8 @@
 export type CoverLanguage = 'bn' | 'en';
 
-export type CoverTemplateId = 'classic' | 'academic' | 'boxed';
+export type CoverTemplateId = 'website_dot' | 'academic' | 'classic' | 'boxed';
 
-export type IdLabelType = 'roll' | 'class_roll' | 'student_id';
+export type IdLabelType = 'class_roll' | 'student_id' | 'roll';
 
 export type TermLabelType = 'year' | 'semester' | 'both';
 
@@ -36,6 +36,7 @@ export interface CoverPageFormData {
   // Submitted By
   studentName: string;
   idLabelType: IdLabelType;
+  customIdLabel?: string;
   idValue: string;
   regNo: string;
   session: string;
@@ -46,7 +47,7 @@ export interface CoverPageFormData {
   // Submission Date
   submissionDate: string;
 
-  // Group Assignment Support
+  // Group / Multi-Student Assignment Support
   isGroupAssignment: boolean;
   groupMembers: GroupMember[];
 }

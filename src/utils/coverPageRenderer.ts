@@ -401,7 +401,7 @@ export async function renderCoverPageToCanvas(
   // 6. COURSE & TOPIC DETAILS CARD
   const contentX = 230;
   const contentW = W - contentX * 2;
-  let curY = 1040;
+  let curY = 1020;
 
   // Build dynamic course rows based on courseDisplay
   const courseCodeVal = (data.courseCode || '').trim() || '—';
@@ -410,44 +410,51 @@ export async function renderCoverPageToCanvas(
   const topicVal = (data.topic || '').trim() || (isBn ? 'অ্যাসাইনমেন্টের শিরোনাম' : 'Assignment Topic');
 
   // Pre-measure heights for Course Box
-  ctx.font = `600 42px ${bnFont}`;
-  const bnLines = showBnTitle ? wrapLines(ctx, data.courseTitleBn, contentW - 510, 2) : [];
-  ctx.font = `600 40px ${enFont}`;
-  const enLines = showEnTitle ? wrapLines(ctx, data.courseTitleEn, contentW - 510, 2) : [];
-  ctx.font = `700 44px ${primaryFont}`;
-  const topicLines = wrapLines(ctx, topicVal, contentW - 510, 3);
+  const labelColW = 460;
+  const valStartX = contentX + labelColW + 48;
+  const courseValMaxW = contentW - labelColW - 88;
 
-  const rowPaddingY = 22;
-  const lineH = 54;
-  const codeRowH = 84;
-  const bnRowH = showBnTitle ? Math.max(84, bnLines.length * lineH + rowPaddingY * 1.4) : 0;
-  const enRowH = showEnTitle ? Math.max(84, enLines.length * lineH + rowPaddingY * 1.4) : 0;
-  const topicRowH = Math.max(96, topicLines.length * 58 + rowPaddingY * 1.5);
+  ctx.font = `600 44px ${bnFont}`;
+  const bnLines = showBnTitle ? wrapLines(ctx, data.courseTitleBn, courseValMaxW, 2) : [];
+  ctx.font = `600 42px ${enFont}`;
+  const enLines = showEnTitle ? wrapLines(ctx, data.courseTitleEn, courseValMaxW, 2) : [];
+  ctx.font = `700 46px ${primaryFont}`;
+  const topicLines = wrapLines(ctx, topicVal, courseValMaxW, 3);
+
+  const codeRowH = 92;
+  const bnRowH = showBnTitle ? Math.max(94, bnLines.length * 58 + 38) : 0;
+  const enRowH = showEnTitle ? Math.max(94, enLines.length * 56 + 38) : 0;
+  const topicRowH = Math.max(108, topicLines.length * 60 + 42);
 
   const courseBoxH = codeRowH + bnRowH + enRowH + topicRowH;
 
   // Draw Course Table Outer Box
-  drawRoundedRect(ctx, contentX, curY, contentW, courseBoxH, 16);
+  drawRoundedRect(ctx, contentX, curY, contentW, courseBoxH, 18);
   ctx.fillStyle = theme.boxBg;
   ctx.fill();
   ctx.strokeStyle = theme.boxBorder;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  const labelColW = 440;
-  const valStartX = contentX + labelColW + 44;
   let rowY = curY;
 
-  const drawCourseRow = (label: string, lines: string[], rHeight: number, fontSpec: string, isLast = false, isHighlight = false) => {
-    // Label column subtle bg
+  const drawCourseRow = (
+    label: string,
+    lines: string[],
+    rHeight: number,
+    fontSpec: string,
+    lineStep: number,
+    isLast = false,
+    isHighlight = false
+  ) => {
     ctx.save();
     ctx.beginPath();
     if (rowY === curY && isLast) {
-      ctx.roundRect(contentX, rowY, labelColW, rHeight, 16);
+      ctx.roundRect(contentX, rowY, labelColW, rHeight, 18);
     } else if (rowY === curY) {
-      ctx.roundRect(contentX, rowY, labelColW, rHeight, [16, 0, 0, 0]);
+      ctx.roundRect(contentX, rowY, labelColW, rHeight, [18, 0, 0, 0]);
     } else if (isLast) {
-      ctx.roundRect(contentX, rowY, labelColW, rHeight, [0, 0, 0, 16]);
+      ctx.roundRect(contentX, rowY, labelColW, rHeight, [0, 0, 0, 18]);
     } else {
       ctx.rect(contentX, rowY, labelColW, rHeight);
     }
@@ -455,7 +462,6 @@ export async function renderCoverPageToCanvas(
     ctx.fill();
     ctx.restore();
 
-    // Vertical divider
     ctx.strokeStyle = theme.boxBorder;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -463,7 +469,6 @@ export async function renderCoverPageToCanvas(
     ctx.lineTo(contentX + labelColW, rowY + rHeight);
     ctx.stroke();
 
-    // Horizontal bottom divider
     if (!isLast) {
       ctx.beginPath();
       ctx.moveTo(contentX, rowY + rHeight);
@@ -471,19 +476,17 @@ export async function renderCoverPageToCanvas(
       ctx.stroke();
     }
 
-    // Label text
     ctx.textAlign = 'left';
     ctx.fillStyle = theme.labelColor;
-    ctx.font = `700 38px ${primaryFont}`;
-    const labelY = rowY + rHeight / 2 + 12;
-    ctx.fillText(label, contentX + 34, labelY);
+    ctx.font = `700 40px ${primaryFont}`;
+    const labelY = rowY + rHeight / 2 + 13;
+    ctx.fillText(label, contentX + 36, labelY);
 
-    // Value lines
     ctx.fillStyle = isHighlight ? theme.headingMain : theme.valueColor;
     ctx.font = fontSpec;
-    const blockStartY = rowY + (rHeight - (lines.length - 1) * 54) / 2 + 12;
+    const blockStartY = rowY + (rHeight - (lines.length - 1) * lineStep) / 2 + 13;
     lines.forEach((ln, idx) => {
-      ctx.fillText(ln, valStartX, blockStartY + idx * 54);
+      ctx.fillText(ln, valStartX, blockStartY + idx * lineStep);
     });
 
     rowY += rHeight;
@@ -493,7 +496,8 @@ export async function renderCoverPageToCanvas(
     isBn ? 'কোর্স কোড' : 'Course Code',
     [courseCodeVal],
     codeRowH,
-    `700 44px ${enFont}`,
+    `700 46px ${enFont}`,
+    58,
     !showBnTitle && !showEnTitle && topicLines.length === 0
   );
 
@@ -502,7 +506,8 @@ export async function renderCoverPageToCanvas(
       isBn ? 'কোর্সের নাম (বাংলা)' : 'Course Title (BN)',
       bnLines,
       bnRowH,
-      `600 42px ${bnFont}`,
+      `600 44px ${bnFont}`,
+      58,
       false
     );
   }
@@ -512,7 +517,8 @@ export async function renderCoverPageToCanvas(
       isBn ? 'কোর্সের নাম (English)' : 'Course Title',
       enLines,
       enRowH,
-      `600 40px ${enFont}`,
+      `600 42px ${enFont}`,
+      56,
       false
     );
   }
@@ -521,72 +527,196 @@ export async function renderCoverPageToCanvas(
     isBn ? 'শিরোনাম / টপিক' : 'Topic / Title',
     topicLines,
     topicRowH,
-    `700 44px ${primaryFont}`,
+    `700 46px ${primaryFont}`,
+    60,
     true,
     true
   );
 
-  curY += courseBoxH + 65;
+  curY += courseBoxH + 54;
 
-  // 7. SUBMITTED BY (LEFT) & SUBMITTED TO (RIGHT) SECTION
-  const twoColGap = 64;
-  const colW = (contentW - twoColGap) / 2;
-
-  const boxHeaderH = 84;
+  // 7. STACKED FULL-WIDTH SECTION: STUDENT BOX ON TOP, TEACHER BOX BELOW
+  const bottomLimitY = H - 355;
+  const availableBelowCourse = Math.max(820, bottomLimitY - curY);
+  const boxHeaderH = 92;
   const isGroup = data.isGroupAssignment && data.groupMembers.length > 0;
 
-  type PersonEntry = {
-    label?: string;
-    value: string;
-    bold?: boolean;
-    accent?: boolean;
-    tightBottom?: boolean;
+  const drawCardShell = (x: number, y: number, w: number, h: number, title: string) => {
+    drawRoundedRect(ctx, x, y, w, h, 20);
+    ctx.fillStyle = theme.boxBg;
+    ctx.fill();
+    ctx.strokeStyle = theme.boxBorder;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, boxHeaderH, [20, 20, 0, 0]);
+    ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
+    ctx.fill();
+    ctx.restore();
+
+    if (data.template !== 'boxed') {
+      ctx.strokeStyle = theme.boxBorder;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y + boxHeaderH);
+      ctx.lineTo(x + w, y + boxHeaderH);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
+    ctx.font = `700 44px ${primaryFont}`;
+    ctx.fillText(title, x + w / 2, y + 61);
   };
 
   if (!isGroup) {
-    const leftX = contentX;
-    const rightX = contentX + colW + twoColGap;
+    // Expand proportions nicely to make generous use of available A4 vertical space
+    const stackGap = availableBelowCourse > 1250 ? 58 : 44;
+    const targetTotalH = Math.min(availableBelowCourse - 40, 1460);
+    const studentBoxH = Math.round(Math.max(580, Math.min(760, (targetTotalH - stackGap) * 0.57)));
+    const teacherBoxH = Math.round(Math.max(430, Math.min(580, targetTotalH - stackGap - studentBoxH)));
 
+    // 7A. FULL-WIDTH STUDENT BOX (FIRST)
     const idLabel = getIdLabelText(data.idLabelType, data.language);
     const termLabel = getTermLabelText(data.termLabelType, data.language);
     const attachedVal = isBn
       ? `সংযুক্তঃ ${data.attachedCampus.trim() || 'ঢাকা কলেজ'}`
       : `Attached: ${data.attachedCampus.trim() || 'Dhaka College'}`;
+    const studentNameVal = data.studentName.trim() || '—';
+    const idVal = data.idValue.trim() || '—';
+    const regVal = data.regNo.trim();
+    const sessionVal = data.session.trim() || (isBn ? '২০২৫-২০২৬' : '2025-2026');
+    const termVal = data.termValue.trim() || '—';
 
-    const studentEntries: PersonEntry[] = [
-      { label: isBn ? 'নামঃ' : 'Name:', value: data.studentName.trim() || '—', bold: true },
-      { label: `${idLabel}:`, value: data.idValue.trim() || '—', bold: true },
-    ];
+    drawCardShell(
+      contentX,
+      curY,
+      contentW,
+      studentBoxH,
+      isBn ? 'শিক্ষার্থীর তথ্য' : 'Submitted By'
+    );
 
-    if (data.regNo.trim()) {
-      studentEntries.push({
-        label: isBn ? 'রেজিস্ট্রেশন নং:' : 'Registration No.:',
-        value: data.regNo.trim(),
-      });
+    const sBodyY = curY + boxHeaderH;
+    const sBodyH = studentBoxH - boxHeaderH;
+    const instRowH = Math.round(sBodyH * 0.28);
+    const dataRowH = (sBodyH - instRowH) / 3;
+    const padX = contentX + 54;
+    const halfW = contentW / 2;
+
+    const drawInfoCell = (
+      cellX: number,
+      cellY: number,
+      cellW: number,
+      cellH: number,
+      label: string,
+      value: string,
+      isBigBold = false
+    ) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = theme.labelColor;
+      ctx.font = `600 35px ${primaryFont}`;
+      ctx.fillText(label, cellX, cellY + cellH * 0.37);
+
+      ctx.fillStyle = isBigBold ? theme.headingMain : '#1e293b';
+      ctx.font = isBigBold ? `700 48px ${primaryFont}` : `700 44px ${primaryFont}`;
+      const maxValW = cellW - 70;
+      ctx.fillText(value, cellX, cellY + cellH * 0.77, maxValW);
+    };
+
+    // Row 1: Student Name (Full width)
+    drawInfoCell(
+      padX,
+      sBodyY,
+      contentW - 80,
+      dataRowH,
+      isBn ? 'নামঃ' : 'Name:',
+      studentNameVal,
+      true
+    );
+
+    // Row 1/2 Horizontal Divider
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX + 36, sBodyY + dataRowH);
+    ctx.lineTo(contentX + contentW - 36, sBodyY + dataRowH);
+    ctx.stroke();
+
+    // Row 2: Roll/ID (Left) + Registration No (Right)
+    const row2Y = sBodyY + dataRowH;
+    if (regVal) {
+      drawInfoCell(padX, row2Y, halfW - 60, dataRowH, `${idLabel}:`, idVal, true);
+      // Vertical divider
+      ctx.beginPath();
+      ctx.moveTo(contentX + halfW, row2Y + 18);
+      ctx.lineTo(contentX + halfW, row2Y + dataRowH - 18);
+      ctx.stroke();
+      drawInfoCell(
+        contentX + halfW + 54,
+        row2Y,
+        halfW - 80,
+        dataRowH,
+        isBn ? 'রেজিস্ট্রেশন নং:' : 'Registration No.:',
+        regVal
+      );
+    } else {
+      drawInfoCell(padX, row2Y, contentW - 80, dataRowH, `${idLabel}:`, idVal, true);
     }
 
-    studentEntries.push({
-      label: isBn ? 'সেশন:' : 'Session:',
-      value: data.session.trim() || (isBn ? '২০২৫-২০২৬' : '2025-2026'),
-    });
+    // Row 2/3 Horizontal Divider
+    ctx.beginPath();
+    ctx.moveTo(contentX + 36, row2Y + dataRowH);
+    ctx.lineTo(contentX + contentW - 36, row2Y + dataRowH);
+    ctx.stroke();
 
-    if (data.termValue.trim()) {
-      studentEntries.push({
-        label: `${termLabel}:`,
-        value: data.termValue.trim(),
-      });
-    }
+    // Row 3: Session (Left) + Year/Semester (Right)
+    const row3Y = row2Y + dataRowH;
+    drawInfoCell(padX, row3Y, halfW - 60, dataRowH, isBn ? 'সেশন:' : 'Session:', sessionVal);
+    ctx.beginPath();
+    ctx.moveTo(contentX + halfW, row3Y + 18);
+    ctx.lineTo(contentX + halfW, row3Y + dataRowH - 18);
+    ctx.stroke();
+    drawInfoCell(contentX + halfW + 54, row3Y, halfW - 80, dataRowH, `${termLabel}:`, termVal);
 
-    studentEntries.push(
-      {
-        value: isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University',
-        bold: true,
-        tightBottom: true,
-      },
-      {
-        value: attachedVal,
-        accent: true,
-      }
+    // Row 4: University Name + Attached Campus Footer Strip inside Student Card
+    const instY = sBodyY + dataRowH * 3;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(contentX + 2, instY, contentW - 4, instRowH - 2, [0, 0, 18, 18]);
+    ctx.fillStyle = data.template === 'academic' ? '#f1f5f9' : '#f8fafc';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = theme.boxBorder;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX, instY);
+    ctx.lineTo(contentX + contentW, instY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.headingMain;
+    ctx.font = `700 46px ${primaryFont}`;
+    ctx.fillText(
+      isBn ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি' : 'Dhaka Central University',
+      centerX,
+      instY + instRowH * 0.43
+    );
+
+    ctx.fillStyle = theme.headingSub;
+    ctx.font = `700 42px ${primaryFont}`;
+    ctx.fillText(attachedVal, centerX, instY + instRowH * 0.8);
+
+    // 7B. FULL-WIDTH TEACHER BOX (DIRECTLY BELOW STUDENT BOX)
+    const teacherY = curY + studentBoxH + stackGap;
+    drawCardShell(
+      contentX,
+      teacherY,
+      contentW,
+      teacherBoxH,
+      isBn ? 'শিক্ষকের তথ্য' : 'Submitted To'
     );
 
     const teacherNameDisplay = (data.teacherName || '').trim() || (isBn ? 'শিক্ষকের নাম' : 'Teacher Name');
@@ -596,148 +726,41 @@ export async function renderCoverPageToCanvas(
       (isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science');
     const teacherCampusDisplay = isBn ? 'ঢাকা কলেজ, ঢাকা' : 'Dhaka College, Dhaka';
 
-    const teacherEntries: PersonEntry[] = [
-      { value: teacherNameDisplay, bold: true },
-      ...(teacherDesigDisplay ? [{ value: teacherDesigDisplay }] : []),
-      { value: teacherDeptDisplay },
-      { value: teacherCampusDisplay, accent: true },
+    const tLines: { text: string; font: string; color: string }[] = [
+      { text: teacherNameDisplay, font: `700 54px ${primaryFont}`, color: theme.headingMain },
+      ...(teacherDesigDisplay
+        ? [{ text: teacherDesigDisplay, font: `600 45px ${primaryFont}`, color: '#1e293b' }]
+        : []),
+      { text: teacherDeptDisplay, font: `600 45px ${primaryFont}`, color: '#1e293b' },
+      { text: teacherCampusDisplay, font: `700 47px ${primaryFont}`, color: theme.headingSub },
     ];
 
-    const measurePersonEntriesHeight = (entries: PersonEntry[], bw: number): number => {
-      const innerMaxW = bw - 84;
-      let totalH = boxHeaderH + 60;
-      for (const item of entries) {
-        if (!item.value && !item.label) continue;
-        if (item.label) totalH += 40;
-        ctx.font = item.bold ? `700 40px ${primaryFont}` : `600 37px ${primaryFont}`;
-        const wrapped = wrapLines(ctx, item.value || '—', innerMaxW, 2);
-        totalH += wrapped.length * 46 + (item.tightBottom ? 10 : 16);
-      }
-      return totalH + 24;
-    };
-
-    const maxAvailableBoxH = H - 360 - curY;
-    const neededLeftH = measurePersonEntriesHeight(studentEntries, colW);
-    const neededRightH = measurePersonEntriesHeight(teacherEntries, colW);
-    const boxH = Math.min(Math.max(neededLeftH, neededRightH, 760), Math.max(760, maxAvailableBoxH));
-
-    const drawPersonBox = (
-      bx: number,
-      by: number,
-      bw: number,
-      bh: number,
-      headerTitle: string,
-      entries: PersonEntry[]
-    ) => {
-      drawRoundedRect(ctx, bx, by, bw, bh, 18);
-      ctx.fillStyle = theme.boxBg;
-      ctx.fill();
-      ctx.strokeStyle = theme.boxBorder;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      // Box Header Strip
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, boxHeaderH, [18, 18, 0, 0]);
-      ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
-      ctx.fill();
-      ctx.restore();
-
-      if (data.template !== 'boxed') {
-        ctx.strokeStyle = theme.boxBorder;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(bx, by + boxHeaderH);
-        ctx.lineTo(bx + bw, by + boxHeaderH);
-        ctx.stroke();
-      }
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
-      ctx.font = `700 40px ${primaryFont}`;
-      ctx.fillText(headerTitle, bx + bw / 2, by + 56);
-
-      // Entries
-      ctx.textAlign = 'left';
-      let ey = by + boxHeaderH + 60;
-      const innerMaxW = bw - 84;
-
-      for (const item of entries) {
-        if (!item.value && !item.label) continue;
-
-        if (item.label) {
-          ctx.fillStyle = theme.labelColor;
-          ctx.font = `600 32px ${primaryFont}`;
-          ctx.fillText(item.label, bx + 42, ey);
-          ey += 40;
-        }
-
-        ctx.fillStyle = item.accent
-          ? theme.headingSub
-          : item.bold
-          ? theme.headingMain
-          : '#1e293b';
-        ctx.font = item.bold
-          ? `700 40px ${primaryFont}`
-          : `600 37px ${primaryFont}`;
-
-        const wrapped = wrapLines(ctx, item.value || '—', innerMaxW, 2);
-        for (const wLine of wrapped) {
-          ctx.fillText(wLine, bx + 42, ey);
-          ey += 46;
-        }
-        ey += item.tightBottom ? 10 : 16;
-      }
-    };
-
-    // Left Box: Student FIRST ("শিক্ষার্থীর ঘরের পর শিক্ষকের ঘর থাকবে")
-    drawPersonBox(
-      leftX,
-      curY,
-      colW,
-      boxH,
-      isBn ? 'শিক্ষার্থীর তথ্য' : 'Submitted By',
-      studentEntries
-    );
-
-    // Right Box: Teacher SECOND
-    drawPersonBox(
-      rightX,
-      curY,
-      colW,
-      boxH,
-      isBn ? 'শিক্ষকের তথ্য' : 'Submitted To',
-      teacherEntries
-    );
-  } else {
-    // Group Assignment Layout: Student Group Members Card FIRST, Teacher Box SECOND
-    const gY = curY;
-    const membersToShow = data.groupMembers.slice(0, 6);
-    const rowH = 70;
-    const gBoxH = 74 + 66 + membersToShow.length * rowH + 86;
-
-    drawRoundedRect(ctx, contentX, gY, contentW, gBoxH, 16);
-    ctx.fillStyle = theme.boxBg;
-    ctx.fill();
-    ctx.strokeStyle = theme.boxBorder;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(contentX, gY, contentW, 74, [16, 16, 0, 0]);
-    ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
-    ctx.fill();
-    ctx.restore();
+    const tBodyY = teacherY + boxHeaderH;
+    const tBodyH = teacherBoxH - boxHeaderH;
+    const lineGap = Math.min(78, Math.max(62, (tBodyH - 70) / tLines.length));
+    const blockH = (tLines.length - 1) * lineGap;
+    let tyCursor = tBodyY + (tBodyH - blockH) / 2 + 16;
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
-    ctx.font = `700 38px ${primaryFont}`;
-    ctx.fillText(
-      isBn ? 'শিক্ষার্থীদের তথ্য (গ্রুপ)' : 'Submitted By (Group)',
-      centerX,
-      gY + 50
+    for (const ln of tLines) {
+      ctx.font = ln.font;
+      ctx.fillStyle = ln.color;
+      ctx.fillText(ln.text, centerX, tyCursor);
+      tyCursor += lineGap;
+    }
+  } else {
+    // Group Assignment Layout: Full-Width Student Group Card FIRST, Teacher Box BELOW
+    const gY = curY;
+    const membersToShow = data.groupMembers.slice(0, 6);
+    const rowH = 74;
+    const gBoxH = boxHeaderH + 68 + membersToShow.length * rowH + 92;
+
+    drawCardShell(
+      contentX,
+      gY,
+      contentW,
+      gBoxH,
+      isBn ? 'শিক্ষার্থীদের তথ্য (গ্রুপ)' : 'Submitted By (Group)'
     );
 
     const idLabel = getIdLabelText(data.idLabelType, data.language);
@@ -746,11 +769,10 @@ export async function renderCoverPageToCanvas(
     const col3X = contentX + 1040;
     const col4X = contentX + 1480;
 
-    // Table Headers
-    let ty = gY + 122;
+    let ty = gY + boxHeaderH + 54;
     ctx.textAlign = 'left';
     ctx.fillStyle = theme.labelColor;
-    ctx.font = `700 33px ${primaryFont}`;
+    ctx.font = `700 35px ${primaryFont}`;
     ctx.fillText('#', col1X, ty);
     ctx.fillText(isBn ? 'শিক্ষার্থীর নাম' : 'Student Name', col2X, ty);
     ctx.fillText(idLabel, col3X, ty);
@@ -763,10 +785,10 @@ export async function renderCoverPageToCanvas(
     ctx.lineTo(contentX + contentW - 35, ty + 20);
     ctx.stroke();
 
-    ty += 66;
+    ty += 68;
     membersToShow.forEach((m, idx) => {
       ctx.fillStyle = theme.headingMain;
-      ctx.font = `600 34px ${primaryFont}`;
+      ctx.font = `600 36px ${primaryFont}`;
       ctx.fillText(isBn ? toBanglaDigits(idx + 1) : String(idx + 1), col1X, ty);
       ctx.fillText((m.name || '—').slice(0, 32), col2X, ty);
       ctx.fillText((m.idValue || '—').slice(0, 16), col3X, ty);
@@ -782,7 +804,6 @@ export async function renderCoverPageToCanvas(
       ty += rowH;
     });
 
-    // Shared Session, Term, University, Attached Campus Footer inside Group card
     const termLabel = getTermLabelText(data.termLabelType, data.language);
     const attachedVal = isBn
       ? `সংযুক্তঃ ${data.attachedCampus.trim() || 'ঢাকা কলেজ'}`
@@ -798,34 +819,25 @@ export async function renderCoverPageToCanvas(
 
     ctx.textAlign = 'center';
     ctx.fillStyle = theme.headingSub;
-    ctx.font = `700 31px ${primaryFont}`;
-    ctx.fillText(sharedMeta, centerX, gY + gBoxH - 30);
+    ctx.font = `700 33px ${primaryFont}`;
+    ctx.fillText(sharedMeta, centerX, gY + gBoxH - 32);
 
-    // Teacher Box SECOND (below Student Group Box)
-    const toY = gY + gBoxH + 38;
-    const toBoxH = 265;
-    drawRoundedRect(ctx, contentX, toY, contentW, toBoxH, 16);
-    ctx.fillStyle = theme.boxBg;
-    ctx.fill();
-    ctx.strokeStyle = theme.boxBorder;
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    // Teacher Box BELOW Group Card
+    const toY = gY + gBoxH + 44;
+    const toBoxH = Math.min(390, Math.max(290, bottomLimitY - toY));
+    drawCardShell(
+      contentX,
+      toY,
+      contentW,
+      toBoxH,
+      isBn ? 'শিক্ষকের তথ্য' : 'Submitted To'
+    );
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(contentX, toY, contentW, 74, [16, 16, 0, 0]);
-    ctx.fillStyle = data.template === 'boxed' ? '#1e293b' : theme.boxHeaderBg;
-    ctx.fill();
-    ctx.restore();
-
+    const tMidY = toY + boxHeaderH + (toBoxH - boxHeaderH) * 0.36;
     ctx.textAlign = 'center';
-    ctx.fillStyle = data.template === 'boxed' ? '#ffffff' : theme.headingMain;
-    ctx.font = `700 38px ${primaryFont}`;
-    ctx.fillText(isBn ? 'শিক্ষকের তথ্য' : 'Submitted To', centerX, toY + 50);
-
     ctx.fillStyle = theme.headingMain;
-    ctx.font = `700 42px ${primaryFont}`;
-    ctx.fillText(data.teacherName.trim() || '—', centerX, toY + 138);
+    ctx.font = `700 48px ${primaryFont}`;
+    ctx.fillText(data.teacherName.trim() || '—', centerX, tMidY);
 
     const subTeacherLine = [
       data.teacherDesignation.trim(),
@@ -834,40 +846,61 @@ export async function renderCoverPageToCanvas(
     ]
       .filter(Boolean)
       .join('  •  ');
-    ctx.fillStyle = theme.labelColor;
-    ctx.font = `600 32px ${primaryFont}`;
-    ctx.fillText(subTeacherLine, centerX, toY + 204);
+    ctx.fillStyle = theme.headingSub;
+    ctx.font = `600 38px ${primaryFont}`;
+    ctx.fillText(subTeacherLine, centerX, tMidY + 72);
   }
 
-  // 8. BOTTOM SUBMISSION DATE & TEACHER SIGNATURE LINE
-  const bottomY = H - 300;
+  // 8. BOTTOM BAR: STUDENT SIGNATURE (LEFT), SUBMISSION DATE (CENTER), TEACHER SIGNATURE (RIGHT)
+  const sigLineY = H - 260;
+  const sigLabelY = sigLineY + 52;
+  const sigW = 550;
   const formattedDate = formatSubmissionDate(data.submissionDate, data.language);
 
-  ctx.textAlign = 'left';
-  ctx.fillStyle = theme.labelColor;
-  ctx.font = `600 36px ${primaryFont}`;
-  ctx.fillText(isBn ? 'জমা দেওয়ার তারিখ:' : 'Date of Submission:', contentX + 10, bottomY - 12);
-
-  ctx.fillStyle = theme.headingMain;
-  ctx.font = `700 42px ${primaryFont}`;
-  ctx.fillText(formattedDate, contentX + 10, bottomY + 46);
-
-  // Teacher's Signature Line on Bottom Right
-  const sigX = W - contentX - 540;
+  // Bottom Left: Student's Signature
+  const leftSigX = contentX + 10;
   ctx.strokeStyle = theme.outerBorder;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(sigX, bottomY + 4);
-  ctx.lineTo(W - contentX - 10, bottomY + 4);
+  ctx.moveTo(leftSigX, sigLineY);
+  ctx.lineTo(leftSigX + sigW, sigLineY);
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.labelColor;
-  ctx.font = `600 34px ${primaryFont}`;
+  ctx.font = `700 35px ${primaryFont}`;
+  ctx.fillText(
+    isBn ? 'শিক্ষার্থীর স্বাক্ষর' : "Student's Signature",
+    leftSigX + sigW / 2,
+    sigLabelY
+  );
+
+  // Bottom Center: Date of Submission
+  ctx.textAlign = 'center';
+  ctx.fillStyle = theme.labelColor;
+  ctx.font = `600 33px ${primaryFont}`;
+  ctx.fillText(isBn ? 'জমা দেওয়ার তারিখ:' : 'Date of Submission:', centerX, sigLineY - 12);
+
+  ctx.fillStyle = theme.headingMain;
+  ctx.font = `700 40px ${primaryFont}`;
+  ctx.fillText(formattedDate, centerX, sigLabelY);
+
+  // Bottom Right: Teacher's Signature & Remarks
+  const rightSigX = W - contentX - 10 - sigW;
+  ctx.strokeStyle = theme.outerBorder;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(rightSigX, sigLineY);
+  ctx.lineTo(rightSigX + sigW, sigLineY);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = theme.labelColor;
+  ctx.font = `700 35px ${primaryFont}`;
   ctx.fillText(
     isBn ? 'শিক্ষকের স্বাক্ষর ও মন্তব্য' : "Teacher's Signature & Remarks",
-    sigX + 265,
-    bottomY + 52
+    rightSigX + sigW / 2,
+    sigLabelY
   );
 
   return canvas;

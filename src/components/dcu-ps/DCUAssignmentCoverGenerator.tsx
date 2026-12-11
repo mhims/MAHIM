@@ -8,13 +8,16 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Facebook,
   FileStack,
   FileText,
   GraduationCap,
   Image as ImageIcon,
+  Instagram,
   Layers,
   ListPlus,
   Loader2,
+  MessageCircle,
   Moon,
   Plus,
   Printer,
@@ -26,6 +29,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { DEFAULT_SETTINGS } from '../../data/defaultData';
 import {
   INITIAL_PS_COURSES,
   INITIAL_PS_TEACHERS,
@@ -57,6 +61,7 @@ import {
   lookupCoverStudentFromSheet,
   saveCoverStudentToSheet,
 } from '../../utils/coverStudentSync';
+import { navigateTo } from '../../utils/navigation';
 import { WhatsAppButton } from '../WhatsAppButton';
 
 interface DCUAssignmentCoverGeneratorProps {
@@ -80,6 +85,7 @@ interface SavedStudentProfile {
   termValue: string;
   attachedCampus: string;
   template?: CoverTemplateId;
+  defaultTemplateVersion?: number;
   language?: CoverLanguage;
   studentMode?: StudentCoverMode;
   groupMembers?: GroupMember[];
@@ -181,7 +187,10 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
     return {
       language: initialLang,
-      template: saved.template || 'website_dot',
+      template:
+        saved.defaultTemplateVersion === 2 && saved.template
+          ? saved.template
+          : 'academic',
 
       docType: 'Assignment',
       assignmentNo: initialLang === 'bn' ? '০১' : '01',
@@ -267,6 +276,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
         termValue: formData.termValue,
         attachedCampus: formData.attachedCampus,
         template: formData.template,
+        defaultTemplateVersion: 2,
         language: formData.language,
         studentMode,
         groupMembers: formData.groupMembers,
@@ -2130,6 +2140,89 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
         </div>
       </main>
 
+      {/* Website Brand Footer (Strictly on Webpage Only, Never on Cover Page) */}
+      <footer className="relative z-10 mt-8 py-8 px-4 text-center select-none max-w-7xl mx-auto w-full border-t border-zinc-200/70 dark:border-zinc-800/70">
+        <div className="flex flex-col items-center justify-center gap-2">
+          <a
+            href="https://mahims.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (
+                typeof window !== 'undefined' &&
+                (window.location.hostname === 'mahims.com' ||
+                  window.location.hostname === 'www.mahims.com' ||
+                  window.location.hostname === 'localhost')
+              ) {
+                e.preventDefault();
+                navigateTo('home');
+              }
+            }}
+            className="group inline-flex flex-col items-center justify-center gap-2 transition-all duration-200 hover:scale-105 active:scale-95 focus:outline-hidden"
+            title={isBn ? 'মূল ওয়েবসাইট mahims.com-এ যান' : 'Visit mahims.com'}
+          >
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white dark:bg-[#121826] p-1.5 border border-zinc-200 dark:border-zinc-800 shadow-sm group-hover:shadow-md group-hover:border-amber-500/50 transition-all flex items-center justify-center">
+              <img
+                src="/logo.png"
+                alt="mahims.com"
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    'https://res.cloudinary.com/drvyjj7td/image/upload/v1791540199/logo_df1onj.png';
+                }}
+              />
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="font-bold text-sm sm:text-base text-zinc-800 dark:text-zinc-200 group-hover:text-amber-500 transition-colors">
+                {isBn ? 'মাহিমস ডট কম' : "Mahim's World"}
+              </span>
+              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-mono tracking-wider underline decoration-amber-500/40 underline-offset-2">
+                mahims.com
+              </span>
+            </div>
+          </a>
+          <p className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mt-1">
+            {isBn ? 'প্রস্তুতকারক: মাহিম ইবনে খুদি' : 'Created by: Mahim Ibne Khudi'}
+          </p>
+
+          {/* Social Links: Facebook -> Instagram -> WhatsApp */}
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            <a
+              href={DEFAULT_SETTINGS.facebookUrl || 'https://facebook.com/mahim2005'}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              title="Facebook"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#121826] border border-zinc-200 dark:border-zinc-800 text-[#1877F2] hover:bg-[#1877F2] hover:text-white hover:border-[#1877F2] shadow-xs flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
+            >
+              <Facebook className="w-4 h-4" />
+            </a>
+
+            <a
+              href={DEFAULT_SETTINGS.instagramUrl || 'https://instagram.com/_mahim_official_'}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              title="Instagram"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#121826] border border-zinc-200 dark:border-zinc-800 text-[#E1306C] hover:bg-[#E1306C] hover:text-white hover:border-[#E1306C] shadow-xs flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
+            >
+              <Instagram className="w-4 h-4" />
+            </a>
+
+            <a
+              href={DEFAULT_SETTINGS.whatsappLink || 'https://wa.me/@mahim.wp'}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp"
+              title="WhatsApp"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#121826] border border-zinc-200 dark:border-zinc-800 text-[#25D366] hover:bg-[#25D366] hover:text-white hover:border-[#25D366] shadow-xs flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
+            >
+              <MessageCircle className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      </footer>
+
       {/* Mobile Bottom Sticky Export Bar */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0d121f]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         {studentMode === 'bulk' ? (
@@ -2187,7 +2280,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
 
       <WhatsAppButton
         autoOpenAfterMs={2000}
-        autoCloseAfterOpenMs={3000}
+        autoCloseAfterOpenMs={6500}
         positionClassName="fixed bottom-16 right-4 lg:bottom-6 lg:right-6 z-50 flex flex-col items-end font-sans select-none"
       />
     </div>

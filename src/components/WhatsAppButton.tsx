@@ -32,6 +32,13 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   const whatsappTarget =
     settings?.whatsappLink || DEFAULT_SETTINGS.whatsappLink || 'https://wa.me/@mahim.wp';
 
+  // Preload avatar image immediately so popup displays instantaneously when opened
+  useEffect(() => {
+    if (!avatarUrl) return;
+    const preload = new Image();
+    preload.src = avatarUrl;
+  }, [avatarUrl]);
+
   useEffect(() => {
     if (!autoOpenAfterMs || autoOpenAfterMs <= 0) return;
 

@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   whatsappNumber: 'wa.me/@mahim.wp',
   whatsappLink: 'https://wa.me/@mahim.wp',
   whatsappMessage: 'হ্যালো মাহিম! mahims.com দেখে যোগাযোগ করছি।',
-  whatsappAvatarUrl: 'https://res.cloudinary.com/drvyjj7td/image/upload/v1788708908/behance_pp_spfumh.jpg',
+  whatsappAvatarUrl: 'https://res.cloudinary.com/drvyjj7td/image/upload/v1796965035/wpdp_ghxg07.png',
 
   aboutHeadline: 'শিক্ষা, প্রযুক্তি ও মুক্ত দর্শনের মেলবন্ধন',
   aboutStory: [

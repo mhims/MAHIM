@@ -174,6 +174,13 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? parsed.googleSheetWebhookUrl.trim()
             : DEFAULT_SETTINGS.googleSheetWebhookUrl;
 
+        const cleanWhatsappAvatarUrl =
+          !parsed.whatsappAvatarUrl ||
+          typeof parsed.whatsappAvatarUrl !== 'string' ||
+          parsed.whatsappAvatarUrl.includes('behance_pp_spfumh')
+            ? DEFAULT_SETTINGS.whatsappAvatarUrl
+            : parsed.whatsappAvatarUrl;
+
         return {
           ...DEFAULT_SETTINGS,
           ...parsed,
@@ -183,6 +190,7 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
           heroSubtitle: cleanHeroSubtitle,
           seoDescription: cleanDescription,
           seoKeywords: cleanedKw,
+          whatsappAvatarUrl: cleanWhatsappAvatarUrl,
           whatsappLink: 'https://wa.me/@mahim.wp',
           heroImage: heroImageVal,
           googleSheetWebhookUrl: cleanWebhookUrl,
@@ -849,6 +857,8 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </SiteContext.Provider>
   );
 };
+
+export const useOptionalSite = () => useContext(SiteContext);
 
 export const useSite = () => {
   const context = useContext(SiteContext);

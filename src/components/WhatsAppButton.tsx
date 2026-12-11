@@ -1,16 +1,74 @@
-import React, { useState, useEffect } from 'react';
-import { useSite } from '../context/SiteContext';
+import React, { useState, useEffect, useRef } from 'react';
+import { useOptionalSite } from '../context/SiteContext';
+import { DEFAULT_SETTINGS } from '../data/defaultData';
 import { MessageCircle, X, Send, Smile, CheckCheck, BadgeCheck } from 'lucide-react';
 
-export const WhatsAppButton: React.FC = () => {
-  const { settings } = useSite();
+interface WhatsAppButtonProps {
+  inline?: boolean;
+  autoOpenAfterMs?: number;
+  autoCloseAfterOpenMs?: number;
+  positionClassName?: string;
+}
+
+export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
+  autoOpenAfterMs,
+  autoCloseAfterOpenMs,
+  positionClassName = 'fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end font-sans select-none',
+}) => {
+  const siteContext = useOptionalSite();
+  const settings = siteContext?.settings;
   const [isOpen, setIsOpen] = useState(false);
   const [customMsg, setCustomMsg] = useState('');
   const [currentTime, setCurrentTime] = useState('');
   const [timeGreeting, setTimeGreeting] = useState('দিন');
+  const hasInteractedRef = useRef(false);
+  const openTimerRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
-  const avatarUrl = settings.whatsappAvatarUrl || 'https://res.cloudinary.com/drvyjj7td/image/upload/v1788708908/behance_pp_spfumh.jpg';
-  const whatsappTarget = settings.whatsappLink || 'https://wa.me/@mahim.wp';
+  const avatarUrl =
+    settings?.whatsappAvatarUrl ||
+    DEFAULT_SETTINGS.whatsappAvatarUrl ||
+    'https://res.cloudinary.com/drvyjj7td/image/upload/v1796965035/wpdp_ghxg07.png';
+  const whatsappTarget =
+    settings?.whatsappLink || DEFAULT_SETTINGS.whatsappLink || 'https://wa.me/@mahim.wp';
+
+  useEffect(() => {
+    if (!autoOpenAfterMs || autoOpenAfterMs <= 0) return;
+
+    openTimerRef.current = window.setTimeout(() => {
+      if (hasInteractedRef.current) return;
+      setIsOpen(true);
+
+      if (autoCloseAfterOpenMs && autoCloseAfterOpenMs > 0) {
+        closeTimerRef.current = window.setTimeout(() => {
+          if (!hasInteractedRef.current) {
+            setIsOpen(false);
+          }
+        }, autoCloseAfterOpenMs);
+      }
+    }, autoOpenAfterMs);
+
+    return () => {
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current);
+      }
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, [autoOpenAfterMs, autoCloseAfterOpenMs]);
+
+  const cancelAutoTimers = () => {
+    hasInteractedRef.current = true;
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     // Format current time like WhatsApp (e.g. 03:45 PM) and calculate time greeting
@@ -43,6 +101,7 @@ export const WhatsAppButton: React.FC = () => {
 
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    cancelAutoTimers();
     const msgToSend = customMsg.trim() || `আসসালামু আলাইকুম মাহিম, mahims.com থেকে মেসেজ করছি।`;
     const separator = whatsappTarget.includes('?') ? '&' : '?';
     const url = `${whatsappTarget}${separator}text=${encodeURIComponent(msgToSend)}`;
@@ -54,12 +113,13 @@ export const WhatsAppButton: React.FC = () => {
   return (
     <div
       id="floating-whatsapp-container"
-      className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end font-sans select-none"
+      className={positionClassName}
     >
       {/* Real WhatsApp Chat Popup (Strict Light Theme) */}
       {isOpen && (
-        <div 
+        <div
           id="whatsapp-chat-popup"
+          onPointerDown={cancelAutoTimers}
           className="mb-3 w-[295px] sm:w-[325px] rounded-2xl overflow-hidden shadow-[0_16px_45px_rgba(0,0,0,0.28)] border border-zinc-200 text-left animate-in zoom-in-95 fade-in duration-200 bg-[#efeae2]"
         >
           {/* Classic Real WhatsApp Green Header */}
@@ -72,7 +132,7 @@ export const WhatsAppButton: React.FC = () => {
                   alt="@mahim.wp"
                   className="w-10 h-10 rounded-full object-cover border border-white/25 shadow-xs"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://res.cloudinary.com/drvyjj7td/image/upload/v1788708908/behance_pp_spfumh.jpg';
+                    (e.target as HTMLImageElement).src = 'https://res.cloudinary.com/drvyjj7td/image/upload/v1796965035/wpdp_ghxg07.png';
                   }}
                 />
                 {/* Active Online Green Dot */}
@@ -96,7 +156,10 @@ export const WhatsAppButton: React.FC = () => {
 
             {/* Close Button */}
             <button
-              onClick={() => setIsOpen(false)}
+              onClick={() => {
+                cancelAutoTimers();
+                setIsOpen(false);
+              }}
               className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-black/10 transition-colors cursor-pointer shrink-0"
               aria-label="হোয়াটসঅ্যাপ চ্যাট বন্ধ করুন"
             >
@@ -193,7 +256,10 @@ export const WhatsAppButton: React.FC = () => {
 
         {/* The WhatsApp Button */}
         <button
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => {
+            cancelAutoTimers();
+            setIsOpen(!isOpen);
+          }}
           aria-label="WhatsApp Contact Button"
           className="relative flex items-center justify-center w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-[0_6px_20px_rgba(37,211,102,0.45)] border-2 border-white/80 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
         >

@@ -75,7 +75,7 @@ export const DCUWhatsAppWidget: React.FC<DCUWhatsAppWidgetProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <div className="relative shrink-0">
                 <img
-                  src="https://res.cloudinary.com/drvyjj7td/image/upload/v1788708908/behance_pp_spfumh.jpg"
+                  src="https://res.cloudinary.com/drvyjj7td/image/upload/v1796965035/wpdp_ghxg07.png"
                   alt="@mahim.wp"
                   className="w-9 h-9 rounded-full object-cover border border-white/30"
                   onError={(e) => {

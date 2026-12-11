@@ -86,6 +86,22 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  // API: কভার পেজ জেনারেটর - রোল দিয়ে শিক্ষার্থী খোঁজা (পাসকোড সাপোর্টসহ)
+  if (action === 'lookupCoverStudent') {
+    var lookupRes = lookupCoverStudentFromApi(e.parameter.roll);
+    return ContentService
+      .createTextOutput(JSON.stringify(lookupRes))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // API: কভার পেজ জেনারেটর - শিক্ষার্থীর তথ্য অটো সেভ করা
+  if (action === 'saveCoverStudent') {
+    var saveCoverRes = saveCoverStudentFromApi(e.parameter);
+    return ContentService
+      .createTextOutput(JSON.stringify(saveCoverRes))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   // ব্রাউজার ভিজিটরদের জন্য সম্পূর্ণ স্বয়ংসম্পূর্ণ ওয়েব অ্যাপ ড্যাশবোর্ড
   return HtmlService
     .createHtmlOutput(getDashboardHtml())
@@ -129,6 +145,14 @@ function doPost(e) {
     if (action === 'addSubscriber') {
       var sRes = addSubscriberFromAdmin(params.name, params.email, params.studentId);
       return ContentService.createTextOutput(JSON.stringify(sRes)).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (action === 'lookupCoverStudent') {
+      var lRes = lookupCoverStudentFromApi(params.roll);
+      return ContentService.createTextOutput(JSON.stringify(lRes)).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (action === 'saveCoverStudent') {
+      var cSaveRes = saveCoverStudentFromApi(params);
+      return ContentService.createTextOutput(JSON.stringify(cSaveRes)).setMimeType(ContentService.MimeType.JSON);
     }
 
     return ContentService.createTextOutput(JSON.stringify({ success: true, message: 'অনুরোধ গৃহীত হয়েছে।' }))
@@ -222,6 +246,23 @@ function autoSetupSheets() {
     calSheet.setColumnWidth(4, 300);
 
     // Sheet is initialized clean with headers only - user will add custom holidays from sheet
+  }
+
+  // CoverStudents (কভার পেজের শিক্ষার্থী প্রোফাইল) শিট তৈরি
+  var coverSheet = ss.getSheetByName('CoverStudents');
+  if (!coverSheet) {
+    coverSheet = ss.insertSheet('CoverStudents');
+    var coverHeaders = [[
+      'RollNorm', 'নাম', 'আইডি লেবেল', 'কাস্টম লেবেল', 'রোল/আইডি (প্রদর্শিত)',
+      'রেজিস্ট্রেশন নং', 'সেশন', 'বর্ষ/সেমিস্টার ধরন', 'বর্ষ/সেমিস্টার মান', 'সংযুক্ত কলেজ', 'আপডেট সময়'
+    ]];
+    coverSheet.getRange(1, 1, 1, 11).setValues(coverHeaders);
+    coverSheet.getRange(1, 1, 1, 11)
+      .setBackground('#7c2d12')
+      .setFontColor('#fed7aa')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center');
+    coverSheet.setFrozenRows(1);
   }
 }
 
@@ -488,6 +529,142 @@ function updateCalendarConfigFromApi(p) {
     return { success: true, message: 'ক্যালেন্ডার কনফিগারেশন সংরক্ষিত হয়েছে।' };
   } catch (err) {
     Logger.log('updateCalendarConfigFromApi error: ' + err.toString());
+    return { success: false, message: err.toString() };
+  }
+}
+
+// ৩.৮. বাংলা/ইংরেজি সংখ্যা সাধারণীকরণ (Apps Script-এর জন্য)
+function normalizeCoverDigits(str) {
+  var bn = '০১২৩৪৫৬৭৮৯';
+  var out = '';
+  var s = String(str || '').trim();
+  for (var i = 0; i < s.length; i++) {
+    var idx = bn.indexOf(s.charAt(i));
+    out += (idx !== -1) ? String(idx) : s.charAt(i);
+  }
+  return out.trim();
+}
+
+// ৩.৯. কভার পেজ শিক্ষার্থী খোঁজা (রোল অথবা প্রাইভেট পাসকোড)
+function lookupCoverStudentFromApi(rawQuery) {
+  try {
+    autoSetupSheets();
+    var q = String(rawQuery || '').trim();
+    if (!q) return { success: true, matches: [] };
+
+    // গোপন প্রাইভেট পাসকোড (এখানে আপনার সেট করা পাসকোড ও তথ্য বসান)
+    var PRIVATE_PASSCODE = 'SET_YOUR_SECRET_PASSCODE_IN_APPS_SCRIPT';
+    var PROTECTED_ROLL = '80';
+
+    if (PRIVATE_PASSCODE !== 'SET_YOUR_SECRET_PASSCODE_IN_APPS_SCRIPT' && q === PRIVATE_PASSCODE) {
+      var props = PropertiesService.getScriptProperties();
+      var savedPrivateJson = props.getProperty('PRIVATE_COVER_PROFILE');
+      if (savedPrivateJson) {
+        return { success: true, isPrivate: true, matches: [JSON.parse(savedPrivateJson)] };
+      }
+    }
+
+    var normQ = normalizeCoverDigits(q).toLowerCase();
+    if (normQ === PROTECTED_ROLL || normQ === '080') {
+      return { success: true, blocked: true, matches: [] };
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return { success: false, matches: [] };
+    var sheet = ss.getSheetByName('CoverStudents');
+    if (!sheet) return { success: true, matches: [] };
+
+    var lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return { success: true, matches: [] };
+
+    var data = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
+    var matches = [];
+
+    for (var i = 0; i < data.length; i++) {
+      var rowRollNorm = normalizeCoverDigits(data[i][0]).toLowerCase();
+      if (rowRollNorm && rowRollNorm === normQ) {
+        matches.push({
+          name: String(data[i][1] || '').trim(),
+          idLabelType: String(data[i][2] || 'class_roll').trim(),
+          customIdLabel: String(data[i][3] || '').trim(),
+          idValue: String(data[i][4] || data[i][0] || '').trim(),
+          regNo: String(data[i][5] || '').trim(),
+          session: String(data[i][6] || '২০২৫-২০২৬').trim(),
+          termLabelType: String(data[i][7] || 'year').trim(),
+          termValue: String(data[i][8] || '১ম বর্ষ (সম্মান)').trim(),
+          attachedCampus: String(data[i][9] || 'ঢাকা কলেজ').trim(),
+          updatedAt: String(data[i][10] || '').trim()
+        });
+      }
+    }
+
+    return { success: true, matches: matches };
+  } catch (err) {
+    Logger.log('lookupCoverStudentFromApi error: ' + err.toString());
+    return { success: false, matches: [], error: err.toString() };
+  }
+}
+
+// ৩.১০. কভার পেজ শিক্ষার্থীর তথ্য সেভ / আপডেট করা (রোল ৮০ ব্লকসহ)
+function saveCoverStudentFromApi(p) {
+  try {
+    autoSetupSheets();
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return { success: false, message: 'গুগল শিট পাওয়া যায়নি।' };
+    var sheet = ss.getSheetByName('CoverStudents');
+    if (!sheet) return { success: false, message: 'CoverStudents শিট পাওয়া যায়নি।' };
+
+    var rawRoll = (p && (p.roll || p.idValue)) ? String(p.roll || p.idValue).trim() : '';
+    var normRoll = normalizeCoverDigits(rawRoll).toLowerCase();
+    var name = (p && p.name) ? String(p.name).trim() : '';
+
+    if (!normRoll || !name) {
+      return { success: false, message: 'নাম ও রোল প্রয়োজন।' };
+    }
+    if (normRoll === '80' || normRoll === '080') {
+      return { success: true, skipped: true };
+    }
+
+    var idLabelType = (p && p.idLabelType) ? String(p.idLabelType).trim() : 'class_roll';
+    var customIdLabel = (p && p.customIdLabel) ? String(p.customIdLabel).trim() : '';
+    var idValueDisplay = (p && p.idValue) ? String(p.idValue).trim() : rawRoll;
+    var regNo = (p && p.regNo) ? normalizeCoverDigits(p.regNo) : '';
+    var session = (p && p.session) ? normalizeCoverDigits(p.session) : '2025-2026';
+    var termLabelType = (p && p.termLabelType) ? String(p.termLabelType).trim() : 'year';
+    var termValue = (p && p.termValue) ? String(p.termValue).trim() : '';
+    var attachedCampus = (p && p.attachedCampus) ? String(p.attachedCampus).trim() : 'ঢাকা কলেজ';
+    var nowStr = new Date().toISOString();
+
+    var lastRow = sheet.getLastRow();
+    var targetRow = -1;
+
+    if (lastRow > 1) {
+      var existing = sheet.getRange(2, 1, lastRow - 1, 10).getValues();
+      for (var i = 0; i < existing.length; i++) {
+        var rNorm = normalizeCoverDigits(existing[i][0]).toLowerCase();
+        var sNorm = normalizeCoverDigits(existing[i][6]).toLowerCase();
+        var cNorm = String(existing[i][9] || '').trim().toLowerCase();
+        if (rNorm === normRoll && sNorm === session.toLowerCase() && cNorm === attachedCampus.toLowerCase()) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    var rowValues = [[
+      normRoll, name, idLabelType, customIdLabel, idValueDisplay,
+      regNo, session, termLabelType, termValue, attachedCampus, nowStr
+    ]];
+
+    if (targetRow >= 2) {
+      sheet.getRange(targetRow, 1, 1, 11).setValues(rowValues);
+    } else {
+      sheet.appendRow(rowValues[0]);
+    }
+
+    return { success: true, message: 'সেভ হয়েছে।' };
+  } catch (err) {
+    Logger.log('saveCoverStudentFromApi error: ' + err.toString());
     return { success: false, message: err.toString() };
   }
 }

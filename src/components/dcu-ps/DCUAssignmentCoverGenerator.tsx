@@ -14,10 +14,12 @@ import {
   Image as ImageIcon,
   Layers,
   ListPlus,
+  Loader2,
   Moon,
   Plus,
   Printer,
   RotateCcw,
+  Search,
   Sparkles,
   Sun,
   Trash2,
@@ -49,6 +51,13 @@ import {
   toBanglaDigits,
   toEnglishDigits,
 } from '../../utils/coverPageRenderer';
+import {
+  CloudStudentProfile,
+  formatCloudProfileForLanguage,
+  lookupCoverStudentFromSheet,
+  saveCoverStudentToSheet,
+} from '../../utils/coverStudentSync';
+import { WhatsAppButton } from '../WhatsAppButton';
 
 interface DCUAssignmentCoverGeneratorProps {
   onBack: () => void;
@@ -222,8 +231,21 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
   const [showBulkPaste, setShowBulkPaste] = useState<boolean>(false);
   const [bulkPasteText, setBulkPasteText] = useState<string>('');
 
+  // Cross-device Google Sheet Lookup states
+  const [isLookingUpRoll, setIsLookingUpRoll] = useState<boolean>(false);
+  const [lookupStatus, setLookupStatus] = useState<{
+    type: 'found' | 'not_found' | 'multiple' | 'outdated' | 'error';
+    message: string;
+  } | null>(null);
+  const [lookupMatches, setLookupMatches] = useState<CloudStudentProfile[]>([]);
+  const [matchFilterSession, setMatchFilterSession] = useState<string>('ALL');
+  const [matchFilterCampus, setMatchFilterCampus] = useState<string>('ALL');
+
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderCounterRef = useRef<number>(0);
+  const skipNextAutoLookupRef = useRef<boolean>(false);
+  const lastLookedUpQueryRef = useRef<string>('');
+  const bilingualStudentNamesRef = useRef<{ bn?: string; en?: string } | null>(null);
 
   const filledMembers = useMemo(
     () =>
@@ -401,10 +423,19 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       const nextCourseDisplay: CourseNameDisplay =
         nextLang === 'en' ? 'en' : prev.courseDisplay === 'en' ? 'both' : prev.courseDisplay;
 
+      const bilingual = bilingualStudentNamesRef.current;
+      const nextStudentName =
+        nextLang === 'en' && bilingual?.en
+          ? bilingual.en
+          : nextLang === 'bn' && bilingual?.bn
+          ? bilingual.bn
+          : prev.studentName;
+
       return {
         ...prev,
         language: nextLang,
         courseDisplay: nextCourseDisplay,
+        studentName: nextStudentName,
         session: nextSession,
         attachedCampus: nextCampus,
         teacherDepartment: nextDept,
@@ -602,6 +633,145 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     }));
   };
 
+  const applyCloudProfile = (rawProfile: CloudStudentProfile, statusMessage?: string) => {
+    const localized = formatCloudProfileForLanguage(rawProfile, formData.language);
+    skipNextAutoLookupRef.current = true;
+    lastLookedUpQueryRef.current = localized.idValue.trim();
+
+    if (rawProfile.nameBn || rawProfile.nameEn) {
+      bilingualStudentNamesRef.current = {
+        bn: rawProfile.nameBn || rawProfile.name,
+        en: rawProfile.nameEn || rawProfile.name,
+      };
+    } else {
+      bilingualStudentNamesRef.current = null;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      studentName: localized.name || prev.studentName,
+      idLabelType: localized.idLabelType || prev.idLabelType,
+      customIdLabel: localized.customIdLabel || prev.customIdLabel,
+      idValue: localized.idValue || prev.idValue,
+      regNo: localized.regNo || prev.regNo,
+      session: localized.session || prev.session,
+      termLabelType: localized.termLabelType || prev.termLabelType,
+      termValue: localized.termValue || prev.termValue,
+      attachedCampus: localized.attachedCampus || prev.attachedCampus,
+    }));
+    setLookupMatches([]);
+    setLookupStatus({
+      type: 'found',
+      message:
+        statusMessage ||
+        (isBn
+          ? 'আগের সেভ করা তথ্য পাওয়া গেছে ও অটো বসে গেছে!'
+          : 'Saved profile loaded automatically!'),
+    });
+  };
+
+  const handleLookupByRoll = async (overrideQuery?: string) => {
+    const query = (overrideQuery ?? formData.idValue).trim();
+    if (!query || isLookingUpRoll) return;
+
+    lastLookedUpQueryRef.current = query;
+    setIsLookingUpRoll(true);
+    setLookupStatus(null);
+    setLookupMatches([]);
+
+    try {
+      const res = await lookupCoverStudentFromSheet(query);
+
+      if (res.notConfigured) {
+        if (!overrideQuery) {
+          setLookupStatus({
+            type: 'outdated',
+            message: isBn
+              ? 'নতুন গুগল শিটের Web App URL এখনো যুক্ত করা হয়নি।'
+              : 'Dedicated Cover Google Sheet URL is not connected yet.',
+          });
+        }
+        return;
+      }
+
+      if (res.scriptOutdated) {
+        setLookupStatus({
+          type: 'outdated',
+          message: isBn
+            ? 'গুগল অ্যাপস স্ক্রিপ্টে নতুন ভার্সন আপডেট করুন।'
+            : 'Please update your Google Apps Script deployment.',
+        });
+        return;
+      }
+
+      if (res.error) {
+        setLookupStatus({
+          type: 'error',
+          message: isBn
+            ? 'ইন্টারনেট বা গুগল শিট সংযোগে সমস্যা হয়েছে।'
+            : 'Could not reach Google Sheet.',
+        });
+        return;
+      }
+
+      if (res.matches.length === 0) {
+        setLookupStatus({
+          type: 'not_found',
+          message: isBn
+            ? 'এই রোলে আগে সেভ করা তথ্য পাওয়া যায়নি। প্রথমবার হলে নিচে লিখুন, ডাউনলোড করলেই সেভ হবে।'
+            : 'No saved record found for this roll yet. Fill below and download to save.',
+        });
+        return;
+      }
+
+      if (res.matches.length === 1) {
+        applyCloudProfile(res.matches[0]);
+        return;
+      }
+
+      // Multiple matches (different sessions or attached colleges share the same roll)
+      const has2526 = res.matches.some((m) =>
+        toEnglishDigits(m.session || '').includes('2025-2026')
+      );
+      setMatchFilterSession(has2526 ? '2025-2026' : 'ALL');
+      setMatchFilterCampus('ALL');
+      setLookupMatches(res.matches);
+      setLookupStatus({
+        type: 'multiple',
+        message: isBn
+          ? `এই রোলে ${toBanglaDigits(res.matches.length)}টি প্রোফাইল পাওয়া গেছে — নিচে সেশন/কলেজ থেকে বাছাই করুন:`
+          : `${res.matches.length} records match this roll — select your session/campus below:`,
+      });
+    } finally {
+      setIsLookingUpRoll(false);
+    }
+  };
+
+  // Auto-trigger cloud lookup cleanly when user types a secret passcode or stops typing Roll in single mode
+  useEffect(() => {
+    if (studentMode !== 'single') return;
+    const val = formData.idValue.trim();
+    if (!val || val.length < 2) return;
+
+    if (skipNextAutoLookupRef.current) {
+      skipNextAutoLookupRef.current = false;
+      return;
+    }
+    if (val === lastLookedUpQueryRef.current) return;
+
+    // Auto-lookup on alphanumeric passcodes (length >= 6) or when user hasn't typed a name yet
+    const looksLikePasscode = /[a-zA-Z]{4,}/.test(val);
+    const shouldAutoLookup = looksLikePasscode || !formData.studentName.trim();
+    if (!shouldAutoLookup) return;
+
+    const timer = window.setTimeout(() => {
+      void handleLookupByRoll(val);
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.idValue, studentMode]);
+
   const handleExport = async (mode: 'pdf' | 'jpg' | 'print' | 'batch') => {
     const effectiveMode = mode === 'pdf' && studentMode === 'bulk' ? 'batch' : mode;
     setIsExporting(effectiveMode);
@@ -617,6 +787,43 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       if (effectiveMode === 'batch') {
         await downloadBatchCoverPagesAsPDF(exportData, (current, total) => {
           setBatchProgress({ current, total });
+        });
+      }
+
+      // Silently save student details to Google Sheet without any checkbox
+      if (studentMode === 'single' && formData.studentName.trim() && formData.idValue.trim()) {
+        void saveCoverStudentToSheet(
+          {
+            name: formData.studentName,
+            idLabelType: formData.idLabelType,
+            customIdLabel: formData.customIdLabel || '',
+            idValue: formData.idValue,
+            regNo: formData.regNo,
+            session: formData.session,
+            termLabelType: formData.termLabelType,
+            termValue: formData.termValue,
+            attachedCampus: formData.attachedCampus,
+          },
+          formData.language
+        );
+      } else if (studentMode === 'bulk') {
+        filledMembers.slice(0, 60).forEach((m) => {
+          if (m.name.trim() && m.idValue.trim()) {
+            void saveCoverStudentToSheet(
+              {
+                name: m.name,
+                idLabelType: formData.idLabelType,
+                customIdLabel: formData.customIdLabel || '',
+                idValue: m.idValue,
+                regNo: m.regNo,
+                session: formData.session,
+                termLabelType: formData.termLabelType,
+                termValue: formData.termValue,
+                attachedCampus: formData.attachedCampus,
+              },
+              formData.language
+            );
+          }
         });
       }
     } finally {
@@ -1222,31 +1429,48 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               {/* Single vs Bulk / Group Member Fields */}
               {studentMode === 'single' ? (
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                      {isBn ? 'শিক্ষার্থীর নাম' : 'Student Name'}
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.studentName}
-                      onChange={(e) => setFormData((p) => ({ ...p, studentName: e.target.value }))}
-                      placeholder={isBn ? 'আপনার পূর্ণ নাম লিখুন' : 'Enter your full name'}
-                      className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                    />
-                  </div>
-
+                  {/* Roll / ID + Cross-Device Cloud Lookup */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                        {formData.customIdLabel?.trim() || (isBn ? 'ক্লাস রোল' : 'Class Roll')}
+                        {formData.customIdLabel?.trim() || (isBn ? 'ক্লাস রোল' : 'Class Roll')}{' '}
+                        <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                          {isBn ? '(লিখলে আগের তথ্য আসবে)' : '(auto-loads saved info)'}
+                        </span>
                       </label>
-                      <input
-                        type="text"
-                        value={formData.idValue}
-                        onChange={(e) => setFormData((p) => ({ ...p, idValue: e.target.value }))}
-                        placeholder={isBn ? 'যেমন: ১০৪ / ২০২৫১১...' : 'e.g. 104 / 202511...'}
-                        className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
-                      />
+                      <div className="flex items-stretch gap-1.5">
+                        <input
+                          type="text"
+                          value={formData.idValue}
+                          onChange={(e) => {
+                            setLookupStatus(null);
+                            setLookupMatches([]);
+                            setFormData((p) => ({ ...p, idValue: e.target.value }));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleLookupByRoll();
+                            }
+                          }}
+                          placeholder={isBn ? 'যেমন: ১০৪ (লিখে খুঁজুন)' : 'e.g. 104 (Enter to load)'}
+                          className="min-w-0 flex-1 px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={isLookingUpRoll || !formData.idValue.trim()}
+                          onClick={() => void handleLookupByRoll()}
+                          title={isBn ? 'রোল দিয়ে আগের তথ্য খুঁজুন' : 'Load saved info by Roll'}
+                          className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-black text-xs font-black flex items-center gap-1 transition cursor-pointer shrink-0"
+                        >
+                          {isLookingUpRoll ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Search className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isBn ? 'আনুন' : 'Find'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div>
@@ -1261,6 +1485,147 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                         className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                       />
                     </div>
+                  </div>
+
+                  {/* Lookup Status & Multi-Session / Multi-Campus Filter */}
+                  {lookupStatus && (
+                    <div
+                      className={`px-3 py-2 rounded-xl text-[11px] font-semibold border ${
+                        lookupStatus.type === 'found'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          : lookupStatus.type === 'multiple'
+                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                          : 'bg-zinc-100 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      {lookupStatus.message}
+                    </div>
+                  )}
+
+                  {lookupMatches.length > 1 && (() => {
+                    const uniqueSessions = Array.from<string>(
+                      new Set<string>(lookupMatches.map((m) => toEnglishDigits(m.session || '2025-2026')))
+                    );
+                    const uniqueCampuses = Array.from<string>(
+                      new Set<string>(lookupMatches.map((m) => (m.attachedCampus || 'ঢাকা কলেজ').trim()))
+                    );
+                    const filteredMatches = lookupMatches.filter((m) => {
+                      const sMatch =
+                        matchFilterSession === 'ALL' ||
+                        toEnglishDigits(m.session || '') === matchFilterSession;
+                      const cMatch =
+                        matchFilterCampus === 'ALL' ||
+                        (m.attachedCampus || '').trim() === matchFilterCampus;
+                      return sMatch && cMatch;
+                    });
+
+                    return (
+                      <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/30 space-y-2.5">
+                        <div className="flex flex-wrap gap-1.5 items-center">
+                          <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                            {isBn ? 'সেশন ফিল্টার:' : 'Session:'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setMatchFilterSession('ALL')}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                              matchFilterSession === 'ALL'
+                                ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black'
+                                : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700'
+                            }`}
+                          >
+                            {isBn ? 'সব' : 'All'}
+                          </button>
+                          {uniqueSessions.map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setMatchFilterSession(s)}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                                matchFilterSession === s
+                                  ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black'
+                                  : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700'
+                              }`}
+                            >
+                              {isBn ? toBanglaDigits(s) : s}
+                            </button>
+                          ))}
+                        </div>
+
+                        {uniqueCampuses.length > 1 && (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                              {isBn ? 'কলেজ:' : 'College:'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setMatchFilterCampus('ALL')}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                                matchFilterCampus === 'ALL'
+                                  ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black'
+                                  : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700'
+                              }`}
+                            >
+                              {isBn ? 'সব' : 'All'}
+                            </button>
+                            {uniqueCampuses.map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => setMatchFilterCampus(c)}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                                  matchFilterCampus === c
+                                    ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black'
+                                    : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700'
+                                }`}
+                              >
+                                {c}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                          {(filteredMatches.length > 0 ? filteredMatches : lookupMatches).map(
+                            (m, idx) => (
+                              <button
+                                key={`${m.name}-${m.session}-${idx}`}
+                                type="button"
+                                onClick={() => applyCloudProfile(m)}
+                                className="w-full text-left p-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 transition cursor-pointer flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                                    {m.name}
+                                  </p>
+                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {isBn ? toBanglaDigits(m.session) : toEnglishDigits(m.session)} •{' '}
+                                    {m.attachedCampus}
+                                    {m.regNo ? ` • Reg: ${m.regNo}` : ''}
+                                  </p>
+                                </div>
+                                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                                  {isBn ? 'নির্বাচন' : 'Select'}
+                                </span>
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                      {isBn ? 'শিক্ষার্থীর নাম' : 'Student Name'}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.studentName}
+                      onChange={(e) => setFormData((p) => ({ ...p, studentName: e.target.value }))}
+                      placeholder={isBn ? 'আপনার পূর্ণ নাম লিখুন' : 'Enter your full name'}
+                      className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    />
                   </div>
                 </div>
               ) : (
@@ -1819,6 +2184,12 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
             : 'Edit'}
         </button>
       </div>
+
+      <WhatsAppButton
+        autoOpenAfterMs={2000}
+        autoCloseAfterOpenMs={3000}
+        positionClassName="fixed bottom-16 right-4 lg:bottom-6 lg:right-6 z-50 flex flex-col items-end font-sans select-none"
+      />
     </div>
   );
 };

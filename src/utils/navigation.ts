@@ -74,7 +74,10 @@ export const STANDALONE_ROUTES = new Set([
   '/political-science',
   '/political-science/cover',
   '/dcu-ps',
-  '/dcu-ps/cover'
+  '/dcu-ps/cover',
+  '/fb',
+  '/ig',
+  '/wp'
 ]);
 
 export function isValidRoute(pathname: string): boolean {

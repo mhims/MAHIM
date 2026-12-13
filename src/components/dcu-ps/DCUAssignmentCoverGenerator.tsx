@@ -883,11 +883,18 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
     [formData.groupMembers]
   );
 
+  const switchMobilePane = (pane: 'form' | 'preview') => {
+    setActiveMobilePane(pane);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#fafaf9] dark:bg-[#090d16] text-zinc-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-200 selection:bg-amber-500 selection:text-black relative overflow-x-hidden pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#fafaf9] dark:bg-[#090d16] text-zinc-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-200 selection:bg-amber-500 selection:text-black relative overflow-x-hidden pb-24 lg:pb-12">
       {/* Website's Signature Orange Dot-Dot Background */}
       <div
-        className="fixed inset-0 pointer-events-none z-0 opacity-60 dark:opacity-25"
+        className="fixed inset-0 pointer-events-none z-0 opacity-50 dark:opacity-20"
         style={{
           backgroundImage: 'radial-gradient(#f97316 0.9px, transparent 0.9px)',
           backgroundSize: '22px 22px',
@@ -895,53 +902,32 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       />
 
       {/* Compact Sticky Top Header */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0d121f]/95 backdrop-blur-md border-b border-zinc-200/90 dark:border-zinc-800/90 shadow-xs">
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
-          {/* Left: Back + Dual Brand Logos + Title */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#0c111d]/90 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800/80">
+        <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
+          {/* Left: Back + Short Single-Line Title (No 2 Logos, No Truncation) */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="px-2.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="min-h-[40px] px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.97] dark:bg-zinc-800/90 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 text-xs font-bold flex items-center gap-1.5 transition-all duration-150 cursor-pointer shrink-0 touch-manipulation"
               title={isBn ? 'পোর্টালে ফিরে যান' : 'Back to Portal'}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isBn ? 'পোর্টালে ফিরুন' : 'Back'}</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline whitespace-nowrap">{isBn ? 'পোর্টালে ফিরুন' : 'Back'}</span>
             </button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <img
-                src="/dcu-logo-clean.png"
-                alt="Dhaka Central University"
-                className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
-              />
-              <span className="h-5 w-px bg-amber-500/40" />
-              <img
-                src="/dc-logo-clean.png"
-                alt="Dhaka College"
-                className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
-              />
-            </div>
-
-            <div className="min-w-0 leading-tight">
-              <h1 className="text-xs sm:text-sm font-black text-zinc-900 dark:text-zinc-100 truncate">
-                {isBn ? 'অ্যাসাইনমেন্ট কভার পেজ জেনারেটর' : 'Assignment Cover Page Generator'}
-              </h1>
-              <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 truncate">
-                {isBn
-                  ? 'ঢাকা সেন্ট্রাল ইউনিভার্সিটি • সংযুক্তঃ ঢাকা কলেজ'
-                  : 'Dhaka Central University • Attached: Dhaka College'}
-              </p>
-            </div>
+            <h1 className="text-sm sm:text-base font-black text-zinc-900 dark:text-zinc-100 whitespace-nowrap shrink-0 tracking-tight">
+              {isBn ? 'কভার পেজ' : 'Cover Page'}
+            </h1>
           </div>
 
           {/* Right: Language Switch + Copy Link + Theme Toggle */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="flex items-center bg-zinc-100 dark:bg-zinc-800/80 p-0.5 rounded-xl border border-zinc-200/80 dark:border-zinc-700/70">
+            <div className="flex items-center bg-zinc-100 dark:bg-zinc-800/90 p-0.5 rounded-xl border border-zinc-200/80 dark:border-zinc-700/70">
               <button
                 type="button"
                 onClick={() => handleLanguageChange('bn')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                className={`min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
                   formData.language === 'bn'
                     ? 'bg-amber-500 text-black shadow-2xs'
                     : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -952,7 +938,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               <button
                 type="button"
                 onClick={() => handleLanguageChange('en')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                className={`min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
                   formData.language === 'en'
                     ? 'bg-amber-500 text-black shadow-2xs'
                     : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -965,7 +951,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
             <button
               type="button"
               onClick={handleCopyCoverLink}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/60 hover:border-amber-500/50 text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer"
+              className="hidden sm:flex min-h-[38px] items-center gap-1.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/60 hover:border-amber-500/50 text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer whitespace-nowrap"
               title="mahims.com/ps/cover"
             >
               {copiedLink ? (
@@ -987,51 +973,44 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               type="button"
               onClick={onToggleTheme}
               aria-label="Toggle theme"
-              className="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition-all duration-150 cursor-pointer touch-manipulation"
             >
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-600" />}
+              {isDark ? <Sun className="w-4.5 h-4.5 text-amber-400" /> : <Moon className="w-4.5 h-4.5 text-zinc-600" />}
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="relative z-10 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7 flex-1">
-        {/* Intro Strip */}
-        <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              {isBn
-                ? 'লগইন ছাড়াই ফ্রি • সঠিক A4 সাইজ (210 × 297 mm)'
-                : 'No Login Required • Exact A4 Print Ready (210 × 297 mm)'}
-            </p>
-            <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight mt-0.5">
-              {isBn
-                ? 'কভার পেজ তৈরি করুন ও সরাসরি PDF / JPG ডাউনলোড করুন'
-                : 'Generate & Download Assignment Cover Page'}
-            </h2>
-          </div>
+      <main className="relative z-10 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 flex-1">
+        {/* Clean Minimal Page Title + Mobile Pane Switcher */}
+        <div className="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-[17px] sm:text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight leading-snug text-balance">
+            {isBn ? 'অ্যাসাইনমেন্ট কভার পেজ জেনারেটর' : 'Assignment Cover Page Generator'}
+            <span className="font-semibold text-zinc-400 dark:text-zinc-500 mx-1.5">-</span>
+            <span className="text-amber-600 dark:text-amber-400">mahims.com</span>
+          </h2>
 
           {/* Mobile View Switcher (Form vs Live A4 Preview) */}
-          <div className="flex lg:hidden bg-white dark:bg-[#121826] p-1 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div className="grid grid-cols-2 lg:hidden bg-zinc-100/90 dark:bg-zinc-900/90 p-1 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-2xs">
             <button
               type="button"
-              onClick={() => setActiveMobilePane('form')}
-              className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              onClick={() => switchMobilePane('form')}
+              className={`min-h-[42px] px-3 rounded-xl text-xs font-extrabold transition-all duration-150 cursor-pointer touch-manipulation ${
                 activeMobilePane === 'form'
-                  ? 'bg-amber-500 text-black'
-                  : 'text-zinc-600 dark:text-zinc-300'
+                  ? 'bg-white dark:bg-amber-500 text-zinc-900 dark:text-black shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400'
               }`}
             >
               {isBn ? 'তথ্য লিখুন' : 'Edit Form'}
             </button>
             <button
               type="button"
-              onClick={() => setActiveMobilePane('preview')}
-              className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              onClick={() => switchMobilePane('preview')}
+              className={`min-h-[42px] px-3 rounded-xl text-xs font-extrabold transition-all duration-150 cursor-pointer touch-manipulation ${
                 activeMobilePane === 'preview'
-                  ? 'bg-amber-500 text-black'
-                  : 'text-zinc-600 dark:text-zinc-300'
+                  ? 'bg-white dark:bg-amber-500 text-zinc-900 dark:text-black shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400'
               }`}
             >
               {isBn ? 'A4 প্রিভিউ দেখুন' : 'A4 Preview'}
@@ -1044,22 +1023,17 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
           {/* LEFT COLUMN: SMART FORM                                               */}
           {/* ===================================================================== */}
           <div
-            className={`lg:col-span-6 xl:col-span-6 space-y-5 ${
+            className={`lg:col-span-6 xl:col-span-6 space-y-4 sm:space-y-5 ${
               activeMobilePane === 'preview' ? 'hidden lg:block' : 'block'
             }`}
           >
             {/* 1. Language, Template & Document Type Card */}
-            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-amber-500" />
-                  <h3 className="text-sm font-black text-zinc-900 dark:text-white">
-                    {isBn ? '১. কভারের ভাষা, থিম ও ডকুমেন্ট' : '1. Cover Language, Theme & Type'}
-                  </h3>
-                </div>
-                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                  A4 (300 DPI)
-                </span>
+            <section className="bg-white/95 dark:bg-[#111726]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-4">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-amber-500 shrink-0" />
+                <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                  {isBn ? '১. কভারের ভাষা, থিম ও ডকুমেন্ট' : '1. Cover Language, Theme & Type'}
+                </h3>
               </div>
 
               {/* Prominent Full Cover Language Toggle */}
@@ -1073,9 +1047,9 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <button
                     type="button"
                     onClick={() => handleLanguageChange('bn')}
-                    className={`px-3 py-2.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-black border transition-all duration-150 active:scale-[0.98] cursor-pointer touch-manipulation ${
                       formData.language === 'bn'
-                        ? 'bg-amber-500 text-black border-amber-500 shadow-2xs'
+                        ? 'bg-amber-500 text-black border-amber-500 shadow-xs'
                         : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
                     }`}
                   >
@@ -1084,9 +1058,9 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <button
                     type="button"
                     onClick={() => handleLanguageChange('en')}
-                    className={`px-3 py-2.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-black border transition-all duration-150 active:scale-[0.98] cursor-pointer touch-manipulation ${
                       formData.language === 'en'
-                        ? 'bg-amber-500 text-black border-amber-500 shadow-2xs'
+                        ? 'bg-amber-500 text-black border-amber-500 shadow-xs'
                         : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
                     }`}
                   >
@@ -1095,39 +1069,67 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </div>
               </div>
 
-              {/* 4 Template Themes (Website Orange Dot + Classic + Academic + Boxed) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {TEMPLATE_OPTIONS.map((tpl) => {
-                  const active = formData.template === tpl.id;
-                  return (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => setFormData((p) => ({ ...p, template: tpl.id }))}
-                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
-                        active
-                          ? 'border-amber-500 bg-amber-500/10 dark:bg-amber-500/15 ring-1 ring-amber-500/40'
-                          : 'border-zinc-200 dark:border-zinc-800 hover:border-amber-500/40 bg-zinc-50/70 dark:bg-zinc-900/40'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 rounded-md shrink-0 border border-black/10 ${tpl.accent}`}
-                        style={
-                          tpl.isDot
-                            ? {
-                                backgroundColor: '#fffdfa',
-                                backgroundImage: 'radial-gradient(#f97316 1.2px, transparent 1.2px)',
-                                backgroundSize: '5px 5px',
-                              }
-                            : undefined
-                        }
-                      />
-                      <span className="text-xs font-bold text-zinc-800 dark:text-zinc-100 leading-snug">
-                        {isBn ? tpl.nameBn : tpl.nameEn}
-                      </span>
-                    </button>
-                  );
-                })}
+              {/* 4 Template Themes (Rich Mobile-Friendly Cards with Mini Cover Previews) */}
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {isBn ? 'কভারের থিম / ডিজাইন' : 'Cover Theme'}
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {TEMPLATE_OPTIONS.map((tpl) => {
+                    const active = formData.template === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setFormData((p) => ({ ...p, template: tpl.id }))}
+                        className={`min-h-[58px] p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 touch-manipulation ${
+                          active
+                            ? 'border-amber-500 bg-amber-500/12 dark:bg-amber-500/15 ring-1 ring-amber-500/40 shadow-xs'
+                            : 'border-zinc-200/90 dark:border-zinc-800 hover:border-amber-500/40 bg-zinc-50/80 dark:bg-zinc-900/50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-6 h-8 rounded-md shrink-0 relative overflow-hidden border shadow-2xs flex items-center justify-center ${
+                              tpl.id === 'academic'
+                                ? 'bg-white border-[#0c2340] border-2'
+                                : tpl.id === 'classic'
+                                ? 'bg-white border-zinc-900 border-2'
+                                : tpl.id === 'boxed'
+                                ? 'bg-white border-amber-600/80 border'
+                                : 'bg-[#fffdfa] border-orange-300'
+                            }`}
+                            style={
+                              tpl.isDot
+                                ? {
+                                    backgroundColor: '#fffdfa',
+                                    backgroundImage: 'radial-gradient(#f97316 1.25px, transparent 1.25px)',
+                                    backgroundSize: '4.5px 4.5px',
+                                  }
+                                : undefined
+                            }
+                          >
+                            {tpl.id === 'academic' && (
+                              <span className="w-3.5 h-5 border border-[#b45309]/70 rounded-[2px]" />
+                            )}
+                            {tpl.id === 'boxed' && (
+                              <span className="absolute top-0 inset-x-0 h-2 bg-amber-500" />
+                            )}
+                            {tpl.id === 'classic' && (
+                              <span className="w-3.5 h-5 border border-zinc-400 rounded-[1px]" />
+                            )}
+                          </span>
+                          <span className="text-[12px] sm:text-xs font-bold text-zinc-800 dark:text-zinc-100 leading-snug">
+                            {isBn ? tpl.nameBn : tpl.nameEn}
+                          </span>
+                        </div>
+                        {active && (
+                          <Check className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Document Type & Assignment No */}
@@ -1139,7 +1141,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   <select
                     value={formData.docType}
                     onChange={(e) => setFormData((p) => ({ ...p, docType: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   >
                     {DOC_TYPE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -1158,17 +1160,17 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.assignmentNo}
                     onChange={(e) => setFormData((p) => ({ ...p, assignmentNo: e.target.value }))}
                     placeholder={isBn ? 'যেমন: ০১ (ফাঁকা রাখা যাবে)' : 'e.g. 01 (optional)'}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
               </div>
             </section>
 
             {/* 2. Course Details (Two-Way Auto-Fill) & Assignment Topic */}
-            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
+            <section className="bg-white/95 dark:bg-[#111726]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-amber-500" />
+                  <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
                   <h3 className="text-sm font-black text-zinc-900 dark:text-white">
                     {isBn ? '২. কোর্স ও অ্যাসাইনমেন্টের শিরোনাম' : '2. Course & Assignment Topic'}
                   </h3>
@@ -1179,12 +1181,12 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 </span>
               </div>
 
-              {/* Quick Course Chips from Department Catalog */}
+              {/* Quick Course Chips from Department Catalog (Swipeable on Mobile) */}
               <div>
                 <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">
                   {isBn ? 'দ্রুত কোর্স নির্বাচন করুন:' : 'Quick Select Course:'}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                   {INITIAL_PS_COURSES.map((c) => {
                     const isSelected = matchedCourse?.code === c.code;
                     return (
@@ -1193,7 +1195,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                         type="button"
                         onClick={() => applyCatalogCourse(c)}
                         title={`${c.titleBn} — ${c.titleEn}`}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                        className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap shrink-0 touch-manipulation ${
                           isSelected
                             ? 'bg-amber-500 text-black border-amber-500 shadow-2xs'
                             : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/60'
@@ -1218,7 +1220,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.courseCode}
                     onChange={(e) => handleCourseCodeInput(e.target.value)}
                     placeholder="PS-101 / HEIBD (21150)"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                   <datalist id="dcu-course-codes">
                     {INITIAL_PS_COURSES.map((c) => (
@@ -1239,7 +1241,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                         key={opt.id}
                         type="button"
                         onClick={() => setFormData((p) => ({ ...p, courseDisplay: opt.id }))}
-                        className={`px-2 py-2.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2 py-2 rounded-xl text-[11px] font-bold border transition-all duration-150 active:scale-[0.98] cursor-pointer touch-manipulation ${
                           formData.courseDisplay === opt.id
                             ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black border-zinc-900 dark:border-amber-500'
                             : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
@@ -1264,7 +1266,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.courseTitleBn}
                     onChange={(e) => handleCourseTitleBnInput(e.target.value)}
                     placeholder="প্রাচীন ও মধ্যযুগীয় পাশ্চাত্য রাষ্ট্রচিন্তা"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                   <datalist id="dcu-course-names-bn">
                     {INITIAL_PS_COURSES.map((c) => (
@@ -1285,7 +1287,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.courseTitleEn}
                     onChange={(e) => handleCourseTitleEnInput(e.target.value)}
                     placeholder="Ancient and Medieval Western Political Thought"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                   <datalist id="dcu-course-names-en">
                     {INITIAL_PS_COURSES.map((c) => (
@@ -1311,13 +1313,13 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                       ? 'যেমন: প্লেটোর আদর্শ রাষ্ট্রতত্ত্ব ও ন্যায়বিচারের ধারণা আলোচনা করো'
                       : 'e.g. Critical Analysis of Plato’s Theory of Ideal State and Justice'
                   }
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500 resize-y"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500 resize-y"
                 />
               </div>
             </section>
 
             {/* 3. Student / Bulk Multi-Page / Group Info */}
-            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
+            <section className="bg-white/95 dark:bg-[#111726]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -1347,15 +1349,15 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 w-full sm:w-auto">
                   {/* 3 Modes: Single | Bulk Multi-Page PDF | Group Table */}
-                  <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
+                  <div className="grid grid-cols-3 sm:inline-flex flex-1 sm:flex-initial items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
                     <button
                       type="button"
                       onClick={() => handleModeSwitch('single')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
                         studentMode === 'single'
-                          ? 'bg-amber-500 text-black'
+                          ? 'bg-amber-500 text-black shadow-2xs'
                           : 'text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
@@ -1369,9 +1371,9 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                           ? '১০+ জনের আলাদা আলাদা কভার পেজ একটি PDF-এ ডাউনলোড করুন'
                           : 'Bulk individual cover pages in one PDF'
                       }
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
                         studentMode === 'bulk'
-                          ? 'bg-amber-500 text-black'
+                          ? 'bg-amber-500 text-black shadow-2xs'
                           : 'text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
@@ -1380,9 +1382,9 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     <button
                       type="button"
                       onClick={() => handleModeSwitch('group')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
                         studentMode === 'group'
-                          ? 'bg-amber-500 text-black'
+                          ? 'bg-amber-500 text-black shadow-2xs'
                           : 'text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
@@ -1394,9 +1396,9 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     type="button"
                     onClick={handleResetStudentProfile}
                     title={isBn ? 'সেভ করা তথ্য মুছুন' : 'Reset student info'}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition cursor-pointer"
+                    className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 active:scale-95 transition cursor-pointer shrink-0 touch-manipulation"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -1415,7 +1417,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                         key={opt.id}
                         type="button"
                         onClick={() => handleSelectIdType(opt)}
-                        className={`px-2 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2 py-2 rounded-xl text-xs font-bold border transition-all duration-150 active:scale-[0.98] cursor-pointer touch-manipulation ${
                           formData.idLabelType === opt.id
                             ? 'bg-zinc-900 dark:bg-amber-500 text-white dark:text-black border-zinc-900 dark:border-amber-500'
                             : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:border-amber-500/40'
@@ -1431,7 +1433,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     onChange={(e) => setFormData((p) => ({ ...p, customIdLabel: e.target.value }))}
                     placeholder={isBn ? 'লেবেল এডিট: রোল / ক্লাস রোল' : 'Label: Roll / Class Roll'}
                     title={isBn ? 'কভার পেজে প্রদর্শিত লেবেল এডিট করুন' : 'Edit printed label'}
-                    className="sm:col-span-5 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="sm:col-span-5 min-h-[44px] px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-xs font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -1464,14 +1466,14 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                             }
                           }}
                           placeholder={isBn ? 'যেমন: ১০৪ (লিখে খুঁজুন)' : 'e.g. 104 (Enter to load)'}
-                          className="min-w-0 flex-1 px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                          className="min-w-0 min-h-[44px] flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                         />
                         <button
                           type="button"
                           disabled={isLookingUpRoll || !formData.idValue.trim()}
                           onClick={() => void handleLookupByRoll()}
                           title={isBn ? 'রোল দিয়ে আগের তথ্য খুঁজুন' : 'Load saved info by Roll'}
-                          className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-black text-xs font-black flex items-center gap-1 transition cursor-pointer shrink-0"
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.97] disabled:opacity-50 text-black text-xs font-black flex items-center gap-1.5 transition cursor-pointer shrink-0 touch-manipulation"
                         >
                           {isLookingUpRoll ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1492,7 +1494,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                         value={formData.regNo}
                         onChange={(e) => setFormData((p) => ({ ...p, regNo: e.target.value }))}
                         placeholder={isBn ? 'যেমন: ২৩১০৪৫...' : 'e.g. 231045...'}
-                        className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                       />
                     </div>
                   </div>
@@ -1634,7 +1636,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                       value={formData.studentName}
                       onChange={(e) => setFormData((p) => ({ ...p, studentName: e.target.value }))}
                       placeholder={isBn ? 'আপনার পূর্ণ নাম লিখুন' : 'Enter your full name'}
-                      className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                     />
                   </div>
                 </div>
@@ -1866,7 +1868,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   value={formData.termValue}
                   onChange={(e) => setFormData((p) => ({ ...p, termValue: e.target.value }))}
                   placeholder={isBn ? 'যেমন: ১ম বর্ষ (সম্মান)' : 'e.g. 1st Year (Honours)'}
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                 />
               </div>
 
@@ -1881,7 +1883,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.session}
                     onChange={(e) => setFormData((p) => ({ ...p, session: e.target.value }))}
                     placeholder={isBn ? '২০২৫-২০২৬' : '2025-2026'}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-bold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
 
@@ -1894,7 +1896,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     value={formData.attachedCampus}
                     onChange={(e) => setFormData((p) => ({ ...p, attachedCampus: e.target.value }))}
                     placeholder={isBn ? 'ঢাকা কলেজ' : 'Dhaka College'}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
 
@@ -1906,16 +1908,16 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                     type="date"
                     value={formData.submissionDate}
                     onChange={(e) => setFormData((p) => ({ ...p, submissionDate: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
               </div>
             </section>
 
             {/* 4. Teacher Info (SECOND on cover page) */}
-            <section className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-xs space-y-4">
+            <section className="bg-white/95 dark:bg-[#111726]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-4">
               <div className="flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-amber-500" />
+                <GraduationCap className="w-4 h-4 text-amber-500 shrink-0" />
                 <h3 className="text-sm font-black text-zinc-900 dark:text-white">
                   {isBn ? '৪. শিক্ষকের তথ্য (Submitted To)' : '4. Submitted To (Course Teacher)'}
                 </h3>
@@ -1928,7 +1930,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                 <select
                   value={selectedTeacherId}
                   onChange={(e) => handleTeacherSelect(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                 >
                   {INITIAL_PS_TEACHERS.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -1954,7 +1956,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                       setFormData((p) => ({ ...p, teacherName: e.target.value }));
                     }}
                     placeholder="Professor / Lecturer Name"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
 
@@ -1970,7 +1972,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                       setFormData((p) => ({ ...p, teacherDesignation: e.target.value }));
                     }}
                     placeholder="Assistant Professor"
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -1984,7 +1986,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
                   value={formData.teacherDepartment}
                   onChange={(e) => setFormData((p) => ({ ...p, teacherDepartment: e.target.value }))}
                   placeholder={isBn ? 'রাষ্ট্রবিজ্ঞান বিভাগ' : 'Department of Political Science'}
-                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 text-[15px] sm:text-sm font-semibold text-zinc-900 dark:text-white focus:outline-hidden focus:border-amber-500"
                 />
               </div>
             </section>
@@ -1999,7 +2001,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
             }`}
           >
             {/* Primary Action Bar */}
-            <div className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-3.5 sm:p-4 shadow-xs space-y-3">
+            <div className="bg-white/95 dark:bg-[#111726]/95 backdrop-blur-xs rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-3.5 sm:p-4 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-amber-500" />
@@ -2223,16 +2225,16 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
         </div>
       </footer>
 
-      {/* Mobile Bottom Sticky Export Bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0d121f]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+      {/* Mobile Bottom Sticky Export Dock */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[62px] bg-white/92 dark:bg-[#0c111d]/92 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-3.5 flex items-center gap-2 shadow-[0_-8px_28px_rgba(0,0,0,0.08)]">
         {studentMode === 'bulk' ? (
           <button
             type="button"
             disabled={isExporting !== null || filledMemberCount === 0}
             onClick={() => handleExport('batch')}
-            className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] disabled:opacity-60 text-black font-black text-xs flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer touch-manipulation"
           >
-            <FileStack className="w-3.5 h-3.5" />
+            <FileStack className="w-4 h-4" />
             <span>
               {isExporting === 'batch' && batchProgress
                 ? `${batchProgress.current}/${batchProgress.total}...`
@@ -2247,26 +2249,26 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
               type="button"
               disabled={isExporting !== null}
               onClick={() => handleExport('pdf')}
-              className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-black font-black text-xs flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer touch-manipulation"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" />
               <span>A4 PDF</span>
             </button>
             <button
               type="button"
               disabled={isExporting !== null}
               onClick={() => handleExport('jpg')}
-              className="flex-1 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-800 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer touch-manipulation"
             >
-              <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+              <ImageIcon className="w-4 h-4 text-amber-400" />
               <span>A4 JPG</span>
             </button>
           </>
         )}
         <button
           type="button"
-          onClick={() => setActiveMobilePane(activeMobilePane === 'form' ? 'preview' : 'form')}
-          className="px-3 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer"
+          onClick={() => switchMobilePane(activeMobilePane === 'form' ? 'preview' : 'form')}
+          className="min-h-[44px] px-3.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 active:scale-[0.97] text-xs font-extrabold text-zinc-800 dark:text-zinc-100 transition-all duration-150 cursor-pointer whitespace-nowrap touch-manipulation"
         >
           {activeMobilePane === 'form'
             ? isBn
@@ -2281,7 +2283,7 @@ export const DCUAssignmentCoverGenerator: React.FC<DCUAssignmentCoverGeneratorPr
       <WhatsAppButton
         autoOpenAfterMs={2000}
         autoCloseAfterOpenMs={6500}
-        positionClassName="fixed bottom-16 right-4 lg:bottom-6 lg:right-6 z-50 flex flex-col items-end font-sans select-none"
+        positionClassName="fixed bottom-[74px] right-3.5 lg:bottom-6 lg:right-6 z-50 flex flex-col items-end font-sans select-none"
       />
     </div>
   );

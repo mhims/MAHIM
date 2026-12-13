@@ -14,6 +14,8 @@ Disallow: /alll/
 Disallow: /ps/notices/
 Disallow: /dcups/notices/
 Disallow: /political-science/notices/
+Disallow: /wp
+Disallow: /wp/
 
 # Traditional Search Engines
 User-agent: Googlebot
@@ -24,6 +26,8 @@ Disallow: /admin
 Disallow: /ps/notices/
 Disallow: /dcups/notices/
 Disallow: /political-science/notices/
+Disallow: /wp
+Disallow: /wp/
 
 User-agent: Googlebot-Image
 Allow: /

@@ -29,6 +29,12 @@ import { PoliticalSciencePage } from './components/PoliticalSciencePage';
 import { SECTION_ROUTES, isValidRoute } from './utils/navigation';
 import { trackPageView, getActiveWebhookUrl } from './utils/visitorTracker';
 
+const SOCIAL_REDIRECT_URLS: Record<string, { url: string; label: string }> = {
+  '/fb': { url: 'https://facebook.com/mahim2005', label: 'Facebook' },
+  '/ig': { url: 'https://instagram.com/_mahim_official_', label: 'Instagram' },
+  '/wp': { url: 'https://wa.me/@mahim.wp', label: 'WhatsApp' },
+};
+
 export default function App() {
   const [currentPath, setCurrentPath] = useState(() => {
     if (typeof window === 'undefined') return '/';
@@ -155,8 +161,17 @@ export default function App() {
     currentPath === '/blog' ||
     currentPath === '/contact';
 
+  const socialRedirect = SOCIAL_REDIRECT_URLS[currentPath] || null;
+
+  // Immediate external redirect fallback when /fb, /ig, or /wp hits SPA router
+  useEffect(() => {
+    if (!socialRedirect) return;
+    window.location.replace(socialRedirect.url);
+  }, [socialRedirect]);
+
   // Live Visitor Analytics (Google Analytics GA4 + Webhook to Google Sheets)
   useEffect(() => {
+    if (socialRedirect) return;
     // Track Single-Page Application (SPA) route navigation in Google Analytics (GA4)
     if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
       (window as any).gtag('config', 'G-9BTLKBP1GS', {
@@ -295,6 +310,23 @@ export default function App() {
     isBanglaBossCourse,
     isTeacherProfile,
   ]);
+
+  if (socialRedirect) {
+    return (
+      <div className="min-h-screen bg-[#090d16] text-zinc-100 flex flex-col items-center justify-center p-6 text-center font-sans">
+        <p className="text-base font-bold mb-2">
+          {socialRedirect.label} এ নিয়ে যাওয়া হচ্ছে...
+        </p>
+        <a
+          href={socialRedirect.url}
+          rel="noopener noreferrer"
+          className="px-5 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-extrabold"
+        >
+          Open {socialRedirect.label}
+        </a>
+      </div>
+    );
+  }
 
   if (isAdminPanel) {
     return (

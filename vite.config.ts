@@ -13,6 +13,24 @@ export default defineConfig(() => {
       {
         name: 'classroom-blog-sync-api',
         configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0].replace(/\/+$/, '');
+            if (urlPath === '/fb' || urlPath === '/ig' || urlPath === '/wp') {
+              const slug = urlPath.slice(1);
+              const staticHtmlPath = path.resolve(__dirname, 'public', slug, 'index.html');
+              if (fs.existsSync(staticHtmlPath)) {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                if (slug === 'wp') {
+                  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+                }
+                res.end(fs.readFileSync(staticHtmlPath, 'utf-8'));
+                return;
+              }
+            }
+            next();
+          });
+
           server.middlewares.use('/api/save-blogs', (req, res) => {
             if (req.method === 'POST') {
               let body = '';

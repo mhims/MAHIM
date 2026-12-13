@@ -29,10 +29,10 @@ import { PoliticalSciencePage } from './components/PoliticalSciencePage';
 import { SECTION_ROUTES, isValidRoute } from './utils/navigation';
 import { trackPageView, getActiveWebhookUrl } from './utils/visitorTracker';
 
-const SOCIAL_REDIRECT_URLS: Record<string, { url: string; label: string }> = {
-  '/fb': { url: 'https://facebook.com/mahim2005', label: 'Facebook' },
-  '/ig': { url: 'https://instagram.com/_mahim_official_', label: 'Instagram' },
-  '/wp': { url: 'https://wa.me/@mahim.wp', label: 'WhatsApp' },
+const SOCIAL_REDIRECT_URLS: Record<string, { url: string; label: string; color: string }> = {
+  '/fb': { url: 'https://www.facebook.com/mahim2005', label: 'Facebook', color: '#1877F2' },
+  '/ig': { url: 'https://www.instagram.com/_mahim_official_/', label: 'Instagram', color: '#E1306C' },
+  '/wp': { url: 'https://wa.me/@mahim.wp', label: 'WhatsApp', color: '#25D366' },
 };
 
 export default function App() {
@@ -162,10 +162,19 @@ export default function App() {
     currentPath === '/contact';
 
   const socialRedirect = SOCIAL_REDIRECT_URLS[currentPath] || null;
+  const [iframeBlocked, setIframeBlocked] = useState(false);
 
-  // Immediate external redirect fallback when /fb, /ig, or /wp hits SPA router
+  // Immediate direct external redirect when /fb, /ig, or /wp hits SPA router
   useEffect(() => {
     if (!socialRedirect) return;
+    if (window.top && window.top !== window.self) {
+      try {
+        window.top.location.replace(socialRedirect.url);
+      } catch {
+        setIframeBlocked(true);
+      }
+      return;
+    }
     window.location.replace(socialRedirect.url);
   }, [socialRedirect]);
 
@@ -253,7 +262,7 @@ export default function App() {
 
   // Clean scroll spy to keep browser URL in sync without hashes
   useEffect(() => {
-    if (isSalami || isWallet || isChithi || isKhujbe || isKolomKolom || isPoliticalScience) return;
+    if (socialRedirect || isSalami || isWallet || isChithi || isKhujbe || isKolomKolom || isPoliticalScience) return;
 
     let timeoutId: number;
     const sections = ['home', 'about', 'skills', 'experience', 'education', 'blog', 'contact'];
@@ -292,6 +301,7 @@ export default function App() {
       window.clearTimeout(timeoutId);
     };
   }, [
+    socialRedirect,
     isSalami,
     isWallet,
     isChithi,
@@ -314,16 +324,25 @@ export default function App() {
   if (socialRedirect) {
     return (
       <div className="min-h-screen bg-[#090d16] text-zinc-100 flex flex-col items-center justify-center p-6 text-center font-sans">
-        <p className="text-base font-bold mb-2">
-          {socialRedirect.label} এ নিয়ে যাওয়া হচ্ছে...
-        </p>
-        <a
-          href={socialRedirect.url}
-          rel="noopener noreferrer"
-          className="px-5 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-extrabold"
-        >
-          Open {socialRedirect.label}
-        </a>
+        <div className="max-w-sm w-full rounded-2xl bg-[#111827] border border-zinc-800 p-7">
+          <p className="text-lg font-bold text-white mb-2">
+            {socialRedirect.label} এ নিয়ে যাওয়া হচ্ছে...
+          </p>
+          <p className="text-xs text-zinc-400 mb-5 leading-relaxed">
+            {iframeBlocked
+              ? `প্রিভিউ ফ্রেমে সরাসরি রিডাইরেক্ট ব্লক থাকে — নতুন ট্যাবে ${socialRedirect.label} ওপেন করতে নিচের বাটনে ক্লিক করুন`
+              : 'অটোমেটিক ওপেন না হলে নিচের বাটনে ক্লিক করুন'}
+          </p>
+          <a
+            href={socialRedirect.url}
+            target={iframeBlocked ? '_blank' : '_top'}
+            rel="noopener noreferrer"
+            style={{ backgroundColor: socialRedirect.color, color: socialRedirect.label === 'WhatsApp' ? '#052e16' : '#ffffff' }}
+            className="inline-block px-5 py-2.5 rounded-xl text-xs font-extrabold"
+          >
+            Open {socialRedirect.label}
+          </a>
+        </div>
       </div>
     );
   }

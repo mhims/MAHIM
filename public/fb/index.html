@@ -13,10 +13,24 @@
   <meta property="og:url" content="https://mahims.com/fb/" />
   <meta property="og:image" content="https://mahims.com/assets/og-main.png" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <meta http-equiv="refresh" content="0; url=https://facebook.com/mahim2005" />
   <script>
-    window.location.replace("https://facebook.com/mahim2005");
+    (function () {
+      var targetUrl = "https://www.facebook.com/mahim2005";
+      if (window.top && window.top !== window.self) {
+        try {
+          window.top.location.replace(targetUrl);
+          return;
+        } catch (e) {
+          // Cross-origin preview iframe blocks top navigation; fallback button below opens in new tab
+          return;
+        }
+      }
+      window.location.replace(targetUrl);
+    })();
   </script>
+  <noscript>
+    <meta http-equiv="refresh" content="0; url=https://www.facebook.com/mahim2005" />
+  </noscript>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -30,12 +44,19 @@
       padding: 20px;
       text-align: center;
     }
-    .box { max-width: 360px; width: 100%; }
+    .box {
+      max-width: 380px;
+      width: 100%;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 28px 22px;
+    }
     h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #ffffff; }
-    p { font-size: 13px; color: #a1a1aa; margin-bottom: 18px; }
-    a {
+    p { font-size: 13px; color: #9ca3af; margin-bottom: 18px; line-height: 1.5; }
+    .btn {
       display: inline-block;
-      padding: 10px 20px;
+      padding: 11px 22px;
       border-radius: 10px;
       background: #1877F2;
       color: #ffffff;
@@ -48,8 +69,16 @@
 <body>
   <div class="box">
     <h1>Facebook এ নিয়ে যাওয়া হচ্ছে...</h1>
-    <p>Redirecting to Mahim's Facebook profile</p>
-    <a href="https://facebook.com/mahim2005" rel="noopener noreferrer">Open Facebook</a>
+    <p id="status-msg">অটোমেটিক ওপেন না হলে নিচের বাটনে ক্লিক করুন</p>
+    <a class="btn" id="open-link" href="https://www.facebook.com/mahim2005" target="_top" rel="noopener noreferrer">Open Facebook Profile</a>
   </div>
+  <script>
+    if (window.top && window.top !== window.self) {
+      var link = document.getElementById("open-link");
+      var msg = document.getElementById("status-msg");
+      if (link) link.setAttribute("target", "_blank");
+      if (msg) msg.textContent = "প্রিভিউ মোডে সরাসরি রিডাইরেক্ট ব্লক থাকে — নিচের বাটনে ক্লিক করে নতুন ট্যাবে Facebook ওপেন করুন";
+    }
+  </script>
 </body>
 </html>

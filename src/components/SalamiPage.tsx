@@ -5,6 +5,7 @@ import {
   ArrowLeft, Lock, Download, Share2, AlertCircle, X, HelpCircle
 } from 'lucide-react';
 import { SalamiAdminModal } from './SalamiAdminModal';
+import { WhatsAppButton } from './WhatsAppButton';
 import {
   addSalamiRecord, sendSalamiToGoogleSheet, getSalamiSettings
 } from '../utils/salamiStorage';
@@ -28,13 +29,18 @@ export function SalamiPage() {
 
   // Audio refs
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const pointerRef = useRef<HTMLDivElement | null>(null);
+  const wheelRef = useRef<SVGSVGElement | null>(null);
+  const currentRotationRef = useRef(0);
+  const spinQueueRef = useRef<number[]>([]);
 
   // Spin Wheel State
-  const [currentRotation, setCurrentRotation] = useState(0);
   const [spinCount, setSpinCount] = useState(0);
   const MAX_SPINS = 3;
   const [isSpinning, setIsSpinning] = useState(false);
   const [wonAmount, setWonAmount] = useState<string>('');
+  const [nearMissNote, setNearMissNote] = useState<string>('');
   const [hasWon, setHasWon] = useState(false);
 
   // Form States - Send Salami
@@ -72,22 +78,36 @@ export function SalamiPage() {
     { label: '১.৮', sub: 'টাকা', color: '#dff9fb', winner: true },
   ];
 
-  // Play realistic ticking click sound using Web Audio API
+  const getAudioContext = () => {
+    if (!audioCtxRef.current) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        audioCtxRef.current = new AudioCtx();
+      }
+    }
+    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  };
+
+  // Play realistic ticking click sound using a reused Web Audio API context
   const playTickSound = () => {
     if (isAudioMuted) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const audioCtx = getAudioContext();
+      if (!audioCtx) return;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.04);
-      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+      osc.frequency.setValueAtTime(640, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.035);
+      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.008, audioCtx.currentTime + 0.035);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.05);
+      osc.stop(audioCtx.currentTime + 0.045);
     } catch {}
   };
 
@@ -95,7 +115,8 @@ export function SalamiPage() {
   const playWinSound = () => {
     if (isAudioMuted) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const audioCtx = getAudioContext();
+      if (!audioCtx) return;
       const notes = [523.25, 659.25, 783.99, 1046.5]; // C, E, G, High C
       notes.forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
@@ -137,6 +158,10 @@ export function SalamiPage() {
       if (bgAudioRef.current) {
         bgAudioRef.current.pause();
         bgAudioRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
       }
     };
   }, []);
@@ -191,71 +216,121 @@ export function SalamiPage() {
     setTimeout(() => setShowCopyToast(false), 2600);
   };
 
-  // Spin Wheel Execution
+  // Spin Wheel Execution — varies across ১, ১.৫, ২, ১.৯৯, ১.২, ১.৮ টাকা right near a big-amount border
   const handleDoSpin = () => {
     if (isSpinning || spinCount >= MAX_SPINS) return;
 
+    const nextSpinNumber = spinCount + 1;
     setIsSpinning(true);
-    setSpinCount(prev => prev + 1);
+    setNearMissNote('');
+    setSpinCount(nextSpinNumber);
 
-    // Filter only winner items (the fun small amounts / funny prank items)
-    const winnerIndices: number[] = [];
-    spinWheelData.forEach((item, idx) => {
-      if (item.winner) winnerIndices.push(idx);
-    });
-
-    // Random winner index from allowed funny winners
-    const selectedWinnerIdx = winnerIndices[Math.floor(Math.random() * winnerIndices.length)];
+    // Shuffle small funny money slices without repeats so every spin feels fresh & realistic:
+    // idx 3 = ১, idx 7 = ১.৫, idx 11 = ২, idx 13 = ১.৯৯, idx 1 = ১.২, idx 15 = ১.৮
+    if (spinQueueRef.current.length === 0) {
+      const pool = [3, 7, 11, 13, 1, 15];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      spinQueueRef.current = pool;
+    }
+    const targetIdx = spinQueueRef.current.shift()!;
     const totalSegments = spinWheelData.length;
-    const segAngle = 360 / totalSegments;
+    const segAngle = 360 / totalSegments; // 22.5°
 
-    // Center of winner segment with tiny natural jitter
-    const jitter = (Math.random() - 0.5) * (segAngle * 0.4);
-    const targetCenterAngle = -(selectedWinnerIdx * segAngle + segAngle / 2) + jitter;
-    const normalizedTarget = ((targetCenterAngle % 360) + 360) % 360;
-    const currentNorm = ((currentRotation % 360) + 360) % 360;
+    // Pick the corner closest to the bigger-amount neighbor (with a small random chance of either edge)
+    const prevIdx = (targetIdx - 1 + totalSegments) % totalSegments;
+    const nextIdx = (targetIdx + 1) % totalSegments;
+    const prevVal = parseFloat(spinWheelData[prevIdx].label.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))) || 0;
+    const nextVal = parseFloat(spinWheelData[nextIdx].label.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))) || 0;
+    const nearStartEdge =
+      Math.random() < 0.78 ? prevVal >= nextVal : prevVal < nextVal;
+
+    // Stop 3.4°–4.8° inside the winning slice from the white border line:
+    // clearly 100% INSIDE the winning color, yet right in the corner next to big money!
+    const edgeOffset = 3.4 + Math.random() * 1.4;
+    const sliceStartDeg = targetIdx * segAngle - 90;
+    const sliceEndDeg = (targetIdx + 1) * segAngle - 90;
+    const targetSvgAngle = nearStartEdge
+      ? sliceStartDeg + edgeOffset
+      : sliceEndDeg - edgeOffset;
+
+    // Rotate clockwise so targetSvgAngle sits directly under the top pointer (-90°)
+    const targetRotation = -90 - targetSvgAngle;
+    const normalizedTarget = ((targetRotation % 360) + 360) % 360;
+    const startRotation = currentRotationRef.current;
+    const currentNorm = ((startRotation % 360) + 360) % 360;
 
     let delta = normalizedTarget - currentNorm;
-    if (delta < 0) delta += 360;
+    if (delta <= 0) delta += 360;
 
-    // 6 to 8 full spins for excitement
-    const fullSpins = 360 * 7;
+    // 7–8 full spins with smooth realistic deceleration
+    const fullSpins = 360 * (6 + Math.floor(Math.random() * 2) + (nextSpinNumber === 3 ? 1 : 0));
     const totalDelta = fullSpins + delta;
-    const finalRot = currentRotation + totalDelta;
+    const finalRot = startRotation + totalDelta;
 
     const startTime = performance.now();
-    const duration = 5200; // 5.2 seconds
-    let lastTickAngle = currentRotation;
+    const duration = 5600;
+    let lastSegIdx = Math.floor(-startRotation / segAngle);
+    let flickerTimeout: number | null = null;
 
-    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3.2);
+    const easeOutReal = (t: number) => 1 - Math.pow(1 - t, 3.2);
 
     const animateSpin = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      const eased = easeOutCubic(progress);
-      const angle = currentRotation + totalDelta * eased;
+      const eased = easeOutReal(progress);
+      const angle = startRotation + totalDelta * eased;
 
-      // Play tick every ~segAngle
-      if (Math.abs(angle - lastTickAngle) >= segAngle) {
-        playTickSound();
-        lastTickAngle = angle;
+      if (wheelRef.current) {
+        wheelRef.current.style.transform = `rotate(${angle}deg)`;
       }
 
-      const wheelElem = document.getElementById('nativeSpinWheel');
-      if (wheelElem) {
-        wheelElem.style.transform = `rotate(${angle}deg)`;
+      // Play tick and flick the pointer ONLY with rotate() (centering is on the parent wrapper)
+      const currentSegIdx = Math.floor(-angle / segAngle);
+      if (currentSegIdx !== lastSegIdx) {
+        playTickSound();
+        lastSegIdx = currentSegIdx;
+        if (pointerRef.current) {
+          pointerRef.current.style.transform = 'rotate(-14deg)';
+          if (flickerTimeout) window.clearTimeout(flickerTimeout);
+          flickerTimeout = window.setTimeout(() => {
+            if (pointerRef.current) {
+              pointerRef.current.style.transform = 'rotate(0deg)';
+            }
+          }, 55);
+        }
       }
 
       if (progress < 1) {
         requestAnimationFrame(animateSpin);
       } else {
-        if (wheelElem) {
-          wheelElem.style.transform = `rotate(${finalRot}deg)`;
+        if (flickerTimeout) window.clearTimeout(flickerTimeout);
+        if (pointerRef.current) {
+          pointerRef.current.style.transform = 'rotate(0deg)';
         }
-        setCurrentRotation(finalRot);
+        if (wheelRef.current) {
+          wheelRef.current.style.transform = `rotate(${finalRot}deg)`;
+        }
+        currentRotationRef.current = finalRot;
         setIsSpinning(false);
-        const wonText = `${spinWheelData[selectedWinnerIdx].label} ${spinWheelData[selectedWinnerIdx].sub}`;
-        setWonAmount(wonText);
+
+        // Derive the won slice & nearest neighbor directly from finalRot so text ALWAYS matches pointer
+        const angleUnderPointer = (((-90 - finalRot) % 360) + 360) % 360;
+        const shifted = (angleUnderPointer + 90) % 360;
+        const actualIdx = Math.floor(shifted / segAngle);
+        const offsetFromStart = shifted - actualIdx * segAngle;
+        const offsetFromEnd = segAngle - offsetFromStart;
+        const neighborIdx =
+          offsetFromStart <= offsetFromEnd
+            ? (actualIdx - 1 + totalSegments) % totalSegments
+            : (actualIdx + 1) % totalSegments;
+
+        const wonItem = spinWheelData[actualIdx];
+        const neighborItem = spinWheelData[neighborIdx];
+        setWonAmount(`${wonItem.label} ${wonItem.sub}`);
+        setNearMissNote(`ইশ! অল্পের জন্য ${neighborItem.label} টাকাটা উঠলো না! 😅`);
         setHasWon(true);
         playWinSound();
         celebrate();
@@ -358,7 +433,7 @@ export function SalamiPage() {
 
       return (
         <g key={i}>
-          <path d={pathData} fill={item.color} stroke="#ffffff" strokeWidth="2.5" />
+          <path d={pathData} fill={item.color} stroke="#ffffff" strokeWidth="2" />
           <text
             x={tx}
             y={ty - 8}
@@ -479,15 +554,15 @@ export function SalamiPage() {
 
       {/* Royal Header */}
       <header className="relative pt-20 pb-36 text-center px-4 border-b-4 border-[#c5a059] shadow-md bg-gradient-to-b from-[#fdfaf5] to-[#f7f0e3]">
-        <h1 className="text-6xl sm:text-7xl md:text-8xl font-bold text-[#5d4037] tracking-tight drop-shadow-sm font-['Hind_Siliguri']">
+        <h1 className="font-galada font-normal text-6xl sm:text-7xl md:text-8xl leading-[1.3] text-[#5d4037] tracking-normal drop-shadow-sm py-1">
           ঈদ মোবারক
         </h1>
-        <span className="block text-2xl sm:text-3xl font-extrabold text-[#c5a059] mt-1 tracking-wider">
-          — মাহিম —
+        <span className="font-hind block text-2xl sm:text-3xl font-bold text-[#c5a059] mt-1 tracking-wide">
+          - মাহিম -
         </span>
-        <p className="text-base sm:text-lg text-[#7a5e52] font-medium mt-4 max-w-lg mx-auto leading-relaxed">
+        <p className="font-hind text-base sm:text-lg text-[#7a5e52] font-medium mt-4 max-w-lg mx-auto leading-relaxed">
           ঈদের আনন্দ ছড়িয়ে পড়ুক সবার মনে <br />
-          আপনাকে জানাই পবিত্র ঈদ-উল-আযহার শুভেচ্ছা। ঈদ মোবারক!
+          আপনাকে জানাই পবিত্র ঈদ-উল-ফিতরের শুভেচ্ছা। ঈদ মোবারক!
         </p>
 
         {/* Hero Lamp SVG Illustration with glowing pulsing animation */}
@@ -505,8 +580,8 @@ export function SalamiPage() {
       {/* Main Wrapper */}
       <main className="relative -mt-20 z-20 max-w-xl mx-auto px-4 pb-24">
         <div className="bg-white rounded-[36px] border-4 border-[#c5a059] shadow-[0_30px_70px_rgba(93,64,55,0.15)] p-6 sm:p-10 text-center relative">
-          <h2 className="text-xl sm:text-2xl font-bold text-[#5d4037] mb-6">
-            ঈদ হোক সবার জন্য আনন্দময় 🌙
+          <h2 className="font-hind text-xl sm:text-2xl font-bold text-[#5d4037] mb-6">
+            ঈদ হোক সবার জন্য আনন্দময়
           </h2>
 
           {/* Dual Action Buttons */}
@@ -629,11 +704,25 @@ export function SalamiPage() {
 
                 {/* Spin Wheel Container */}
                 <div className="relative w-64 h-64 sm:w-72 sm:h-72 mx-auto my-2">
-                  {/* Wheel Pointer */}
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[28px] border-t-[#d12053] drop-shadow-[0_4px_6px_rgba(209,32,83,0.4)]" />
+                  {/* Wheel Pointer — static centered wrapper + crisp rotating needle pin */}
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+                    <div ref={pointerRef} className="origin-top transition-transform duration-75 ease-out">
+                      <svg width="24" height="32" viewBox="0 0 24 32" className="drop-shadow-[0_3px_6px_rgba(209,32,83,0.45)]">
+                        <path
+                          d="M12 31 L2.5 9 A9.5 9.5 0 0 1 21.5 9 Z"
+                          fill="#d12053"
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="12" cy="10" r="3.2" fill="#ffe66d" stroke="#ffffff" strokeWidth="1.2" />
+                      </svg>
+                    </div>
+                  </div>
 
                   {/* SVG Wheel */}
                   <svg
+                    ref={wheelRef}
                     id="nativeSpinWheel"
                     className="w-full h-full rounded-full border-[6px] border-[#c5a059] shadow-xl origin-center will-change-transform"
                     viewBox="0 0 400 400"
@@ -642,7 +731,7 @@ export function SalamiPage() {
                   </svg>
 
                   {/* Wheel Center Button / Knob */}
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-gradient-to-br from-[#e8c97a] to-[#c5a059] border-4 border-white shadow-lg z-20 flex items-center justify-center text-white font-bold text-xs">
+                  <div className="font-galada absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-gradient-to-br from-[#e8c97a] to-[#c5a059] border-4 border-white shadow-lg z-20 flex items-center justify-center text-white text-sm leading-none pt-0.5">
                     ঈদ
                   </div>
                 </div>
@@ -659,11 +748,16 @@ export function SalamiPage() {
 
                 {/* Won Result Badge */}
                 {wonAmount && (
-                  <div className="pt-2 animate-fadeIn">
-                    <span className="text-xs font-bold text-[#5d4037] block mb-1">🎉 আপনার সালামি নির্ধারিত হয়েছে:</span>
+                  <div className="pt-2 animate-fadeIn space-y-2">
+                    <span className="text-xs font-bold text-[#5d4037] block">🎉 আপনার সালামি নির্ধারিত হয়েছে:</span>
                     <div className="text-2xl sm:text-3xl font-extrabold text-[#d12053] bg-[#fff0f5] border-2 border-[#d12053] py-2 px-4 rounded-2xl inline-block shadow-sm">
                       {wonAmount} 🎁
                     </div>
+                    {nearMissNote && (
+                      <p className="text-xs sm:text-sm font-semibold text-[#7a5e52]">
+                        {nearMissNote}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -739,22 +833,8 @@ export function SalamiPage() {
         </footer>
       </main>
 
-      {/* Floating WhatsApp Button */}
-      <a
-        href="https://wa.me/@mahim.wp"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-6 right-5 z-40 flex flex-col items-center gap-1 group text-decoration-none"
-      >
-        <span className="bg-[#25D366] text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md group-hover:scale-105 transition-transform">
-          মাহিমকে মেসেজ দিন
-        </span>
-        <div className="w-13 h-13 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-lg group-hover:scale-110 active:scale-95 transition-all">
-          <svg className="w-7 h-7 fill-current" viewBox="0 0 24 24">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-          </svg>
-        </div>
-      </a>
+      {/* Floating WhatsApp Chat Popup (same system as homepage) */}
+      <WhatsAppButton positionClassName="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end font-sans select-none" />
 
       {/* ================= MODAL 1: Celebration Image Popup (সালামি পাঠানোর পর) ================= */}
       {showImagePopup && (

@@ -10,7 +10,13 @@ export interface SalamiCardData {
   wish?: string;
 }
 
-export function generateSalamiCardCanvas(data: SalamiCardData): Promise<string> {
+export async function generateSalamiCardCanvas(data: SalamiCardData): Promise<string> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {}
+  }
+
   return new Promise((resolve) => {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
@@ -72,8 +78,8 @@ export function generateSalamiCardCanvas(data: SalamiCardData): Promise<string> 
 
     // 6. Header: "ঈদ মোবারক"
     ctx.fillStyle = '#5d4037';
-    ctx.font = 'bold 76px "Hind Siliguri", sans-serif';
-    ctx.fillText('ঈদ মোবারক', 540, 230);
+    ctx.font = '88px "Galada", "Hind Siliguri", cursive';
+    ctx.fillText('ঈদ মোবারক', 540, 232);
 
     // Subtitle
     ctx.fillStyle = '#c5a059';

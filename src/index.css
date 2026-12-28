@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --font-galada: 'Galada', cursive;
+  --font-hind: 'Hind Siliguri', sans-serif;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {

@@ -225,10 +225,12 @@ export function SalamiPage() {
     setNearMissNote('');
     setSpinCount(nextSpinNumber);
 
-    // Shuffle small funny money slices without repeats so every spin feels fresh & realistic:
-    // idx 3 = ১, idx 7 = ১.৫, idx 11 = ২, idx 13 = ১.৯৯, idx 1 = ১.২, idx 15 = ১.৮
+    // Shuffle all fun small winner slices (২ টাকা ও এর নিচে + দোয়া রইল + ১ কাপ চা) without repeats:
+    // idx 1 = ১.২, idx 3 = ১, idx 5 = দোয়া রইল, idx 7 = ১.৫, idx 9 = ১ কাপ চা, idx 11 = ২, idx 13 = ১.৯৯, idx 15 = ১.৮
     if (spinQueueRef.current.length === 0) {
-      const pool = [3, 7, 11, 13, 1, 15];
+      const pool = spinWheelData
+        .map((item, idx) => (item.winner ? idx : -1))
+        .filter(idx => idx !== -1);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];

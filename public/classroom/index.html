@@ -223,8 +223,14 @@
     </main>
 
     <footer style="border-top:1px solid #fed7aa;background:#fff7ed;padding:24px;text-align:center;font-size:14px;color:#71717a;margin-top:60px;">
-      <p style="margin:0 0 6px;">© 2026 <strong>Mahims Classroom</strong> (মাহিম ক্লাসরুম) | একটি <a href="https://mahims.com/" style="color:#ea580c;text-decoration:none;font-weight:bold;">mahims.com</a> উদ্যোগ</p>
+      <p style="margin:0 0 6px;">© <span id="auto-copyright-year">2026</span> <strong>Mahims Classroom</strong> (মাহিম ক্লাসরুম) | একটি <a href="https://mahims.com/" style="color:#ea580c;text-decoration:none;font-weight:bold;">mahims.com</a> উদ্যোগ</p>
       <p style="margin:0;font-size:12px;">ঢাকা সেন্ট্রাল ইউনিভার্সিটি ও গাইবান্ধা, বাংলাদেশ</p>
     </footer>
+    <script>
+      (function () {
+        var el = document.getElementById('auto-copyright-year');
+        if (el) el.textContent = new Date().getFullYear();
+      })();
+    </script>
   </body>
 </html>

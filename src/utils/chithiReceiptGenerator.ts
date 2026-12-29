@@ -232,7 +232,7 @@ export async function generateChithiReceiptCard(data: ChithiReceiptData): Promis
   ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('GPO POSTED', 0, -21);
   ctx.font = 'bold 13px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('2026', 0, -3);
+  ctx.fillText(String(new Date().getFullYear()), 0, -3);
   ctx.font = 'bold 9px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('VERIFIED', 0, 14);
 

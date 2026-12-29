@@ -80,7 +80,7 @@ export function ChithiPage() {
     document.title = "Mahim Chithi | মাহিম চিঠি — মনের না বলা কথা পাঠান গোপনে";
     
     const metaTags: Record<string, string> = {
-      'title': 'Mahim Chithi | মাহিম চিঠি - চিঠি ডট মি (Mahims Chithi)',
+      'title': 'Mahim Chithi | মাহিম চিঠি - গোপন ডাকবাক্স (Mahims Chithi)',
       'description': 'Mahim Chithi (মাহিম চিঠি) - Mahim Ibne Khudi কে বেনামে চিঠি পাঠান। মনের না বলা কথা, সিক্রেট অনুভূতি বা বার্তা পাঠান সম্পূর্ণ গোপনে ও নিরাপদে।',
       'keywords': 'Mahim Chithi, মাহিম চিঠি, Mahims Chithi, মাহিমস চিঠি, Mahim Chithi me, মাহিম চিঠি মি, mahim anonymous letter, চিঠি ডট মি মাহিম, chithi mahims, Mahim Ibne Khudi chithi',
       'robots': 'index, follow, max-image-preview:large',
@@ -406,7 +406,7 @@ export function ChithiPage() {
     if (!receiptDataUrl) return;
     const shared = await shareChithiReceiptCard(receiptDataUrl);
     if (!shared) {
-      const shareText = `মাহিমকে চিঠি ডট মি (mahims.com/chithi) তে একটি গোপন চিঠি পাঠিয়েছি! 📮`;
+      const shareText = `মাহিম চিঠি (mahims.com/chithi)-তে মাহিমকে একটি গোপন চিঠি পাঠিয়েছি! 📮`;
       navigator.clipboard.writeText(shareText);
       setReceiptShared(true);
       setTimeout(() => setReceiptShared(false), 3000);
@@ -530,7 +530,7 @@ export function ChithiPage() {
           <div className="relative inline-block">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-amber-600/30 shadow-xl mx-auto bg-amber-100/50 p-1">
               <img
-                src="https://res.cloudinary.com/drvyjj7td/image/upload/v1788708908/behance_pp_spfumh.jpg"
+                src="https://res.cloudinary.com/drvyjj7td/image/upload/v1796965035/wpdp_ghxg07.png"
                 alt="Mahim Ibne Khudi"
                 className="w-full h-full object-cover rounded-full"
                 onError={(e) => {
@@ -647,7 +647,7 @@ export function ChithiPage() {
                   <div className="absolute -bottom-2 -left-2.5 pointer-events-none opacity-75 transform -rotate-12">
                     <div className="w-8 h-8 rounded-full border border-zinc-600/70 flex flex-col items-center justify-center p-0.5 text-[5px] text-zinc-700 font-mono font-bold leading-none bg-transparent">
                       <span>POSTED</span>
-                      <span className="text-[5.5px]">2026</span>
+                      <span className="text-[5.5px]">{new Date().getFullYear()}</span>
                       <span>GPO</span>
                     </div>
                   </div>

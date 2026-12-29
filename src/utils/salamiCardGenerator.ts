@@ -82,9 +82,10 @@ export async function generateSalamiCardCanvas(data: SalamiCardData): Promise<st
     ctx.fillText('ঈদ মোবারক', 540, 232);
 
     // Subtitle
+    const bnYear = String(new Date().getFullYear()).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
     ctx.fillStyle = '#c5a059';
     ctx.font = '600 32px "Hind Siliguri", sans-serif';
-    ctx.fillText('— মাহিম সালামি পোর্টাল ২০২৬ —', 540, 285);
+    ctx.fillText(`— মাহিম সালামি পোর্টাল ${bnYear} —`, 540, 285);
 
     // 7. Middle Card Container (White with shadow)
     ctx.fillStyle = '#ffffff';

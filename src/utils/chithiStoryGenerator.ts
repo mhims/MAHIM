@@ -241,8 +241,9 @@ export async function generateStoryImage(letter: ChithiLetter, customReplyText?:
   ctx.fillText('BANGLADESH', 72, 34);
   ctx.font = 'bold 42px sans-serif';
   ctx.fillText('🕊️', 72, 92);
+  const bnYear = String(new Date().getFullYear()).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
   ctx.font = 'bold 20px "Hind Siliguri", sans-serif';
-  ctx.fillText('চিঠি ২০২৬', 72, 136);
+  ctx.fillText(`চিঠি ${bnYear}`, 72, 136);
   ctx.font = '15px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('৳ ১.০০', 72, 160);
   ctx.restore();

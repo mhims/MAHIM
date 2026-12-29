@@ -34,6 +34,7 @@ export function SalamiPage() {
   const wheelRef = useRef<SVGSVGElement | null>(null);
   const currentRotationRef = useRef(0);
   const spinQueueRef = useRef<number[]>([]);
+  const spinBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Spin Wheel State
   const [spinCount, setSpinCount] = useState(0);
@@ -165,6 +166,15 @@ export function SalamiPage() {
       }
     };
   }, []);
+
+  // Gently auto-scroll to the spin wheel when entering "সালামি নিন" mode
+  useEffect(() => {
+    if (portalMode !== 'receive') return;
+    const timer = window.setTimeout(() => {
+      spinBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [portalMode]);
 
   const startMusic = () => {
     if (bgAudioRef.current && bgAudioRef.current.paused && !isAudioMuted) {
@@ -699,7 +709,10 @@ export function SalamiPage() {
               </div>
 
               {/* Spin Box */}
-              <div className="p-4 sm:p-6 rounded-3xl bg-gradient-to-br from-[#fff8f0] to-[#fff3e0] border-2 border-[#c5a059] text-center shadow-inner space-y-4">
+              <div
+                ref={spinBoxRef}
+                className="p-4 sm:p-6 rounded-3xl bg-gradient-to-br from-[#fff8f0] to-[#fff3e0] border-2 border-[#c5a059] text-center shadow-inner space-y-4 scroll-mt-6"
+              >
                 <div className="inline-block px-3 py-1 rounded-full bg-[#fff0f5] border border-[#d12053] text-[#d12053] text-xs font-bold">
                   {spinCount >= MAX_SPINS ? '🔒 স্পিন শেষ!' : `🎰 স্পিন বাকি: ${MAX_SPINS - spinCount}`}
                 </div>
@@ -831,7 +844,7 @@ export function SalamiPage() {
 
         {/* Footer info */}
         <footer className="mt-8 text-center text-xs text-slate-500 tracking-wider">
-          <p>Eid Mubarak 2026 | Created & Designed by Mahim</p>
+          <p>Eid Mubarak {new Date().getFullYear()} | Created & Designed by Mahim</p>
         </footer>
       </main>
 

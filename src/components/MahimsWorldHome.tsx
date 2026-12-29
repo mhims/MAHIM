@@ -678,7 +678,7 @@ export const MahimsWorldHome: React.FC = () => {
                 চিঠি ও সালামি কর্নার
               </h4>
               <p className="text-sm text-zinc-600 dark:text-zinc-400 font-['Hind_Siliguri',sans-serif]">
-                বেনামী মনের কথা জানাতে পারেন চিঠি ডট মি-তে এবং ঈদ সালামির ডিজিটাল স্মৃতি
+                বেনামী মনের কথা জানাতে পারেন মাহিম চিঠি-তে এবং ঈদ সালামির ডিজিটাল স্মৃতি
               </p>
             </motion.div>
 
@@ -704,7 +704,7 @@ export const MahimsWorldHome: React.FC = () => {
                   </div>
 
                   <h5 className="text-xl sm:text-2xl font-black text-zinc-950 dark:text-white font-['Hind_Siliguri',sans-serif]">
-                    চিঠি ডট মি (Mahim Chithi)
+                    মাহিম চিঠি (Mahim Chithi)
                   </h5>
 
                   <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 font-['Hind_Siliguri',sans-serif] leading-relaxed">

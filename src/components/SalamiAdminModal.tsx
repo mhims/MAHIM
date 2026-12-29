@@ -235,7 +235,7 @@ export function SalamiAdminModal({ isOpen, onClose }: SalamiAdminModalProps) {
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-white">মাহিম সালামি এডমিন প্যানেল</h3>
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold">
-                  ঈদ ২০২৬
+                  ঈদ {String(new Date().getFullYear()).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)])}
                 </span>
               </div>
               <p className="text-xs text-slate-400">সালামি গ্রহণ ও পাঠানোর সকল আবেদন ম্যানেজ করুন</p>

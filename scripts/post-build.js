@@ -1906,8 +1906,8 @@ const routeData = {
   },
 
   chithi: {
-    title: "Mahim Chithi | মাহিম চিঠি — মনের না বলা কথা পাঠান গোপনে (চিঠি ডট মি)",
-    metaTitle: "Mahim Chithi | মাহিম চিঠি - চিঠি ডট মি (Mahims Chithi)",
+    title: "Mahim Chithi | মাহিম চিঠি — মনের না বলা কথা পাঠান গোপনে",
+    metaTitle: "Mahim Chithi | মাহিম চিঠি - গোপন ডাকবাক্স (Mahims Chithi)",
     description: "Mahim Chithi (মাহিম চিঠি) - Mahim Ibne Khudi কে বেনামে চিঠি পাঠান। কোনো পরিচয় বা তথ্য ছাড়াই মনের না বলা কথা, সিক্রেট অনুভূতি বা বার্তা পাঠান ১০০% গোপনে ও নিরাপদে।",
     keywords: "Mahim Chithi, মাহিম চিঠি, Mahims Chithi, মাহিমস চিঠি, Mahim Chithi me, মাহিম চিঠি মি, mahim anonymous letter, চিঠি ডট মি মাহিম, chithi mahims, mahims.com/chithi, বেনামে চিঠি মাহিম, সিক্রেট মেসেজ মাহিম, Mahim Ibne Khudi chithi",
     canonical: `${siteUrl}/chithi/`,
@@ -1931,7 +1931,7 @@ const routeData = {
         {
           "@type": "WebApplication",
           "@id": "https://mahims.com/chithi#app",
-          "name": "Mahim Chithi — চিঠি ডট মি",
+          "name": "Mahim Chithi — মাহিম চিঠি",
           "alternateName": ["মাহিম চিঠি", "Mahim Chithi", "Mahims Chithi", "Chithi Me Mahim"],
           "url": "https://mahims.com/chithi/",
           "image": chithiOgImage,
